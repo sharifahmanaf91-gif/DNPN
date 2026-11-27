@@ -1,0 +1,18 @@
+{
+  "name": "dnpn-video",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "transcribe": "node scripts/transcribe.mjs",
+    "studio": "remotion studio",
+    "render": "remotion render src/index.ts DNPNVideo out/hipotermia-neonat.mp4 --crf=20"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "@remotion/cli": "^4.0.547",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.547",
+    "wavefile": "^11.0.0"
+  }
+}
