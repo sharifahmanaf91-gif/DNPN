@@ -15,7 +15,7 @@ export const CAPTIONS: Caption[] = [
   { from: 14.6, to: 19.08, text: "panaskan tangan dan stetoskop dulu, buat skin-to-skin dengan ibu.", hl: ["stetoskop", "skin-to-skin"] },
   { from: 19.08, to: 21.92, text: "Convection – angin bawa haba pergi,", hl: ["Convection", "angin"] },
   { from: 21.92, to: 24.12, text: "jauhkan baby dari kipas dan aircond,", hl: ["kipas", "aircond"] },
-  { from: 24.12, to: 27.4, text: "tutup portal inkubator dan panaskan oksigen yang diberi.", hl: ["portal inkubator", "oksigen"] },
+  { from: 24.12, to: 27.4, text: "tutup porthole inkubator dan panaskan oksigen yang diberi.", hl: ["porthole inkubator", "oksigen"] },
   { from: 27.4, to: 32.28, text: "Radiation – haba terpancar ke objek sejuk berdekatan walaupun baby tak sentuh.", hl: ["Radiation", "objek sejuk"] },
   { from: 32.28, to: 36.92, text: "Letak katil jauh dari tingkap dan dinding sejuk, pakaikan topi pada baby.", hl: ["tingkap", "topi"] },
   { from: 36.92, to: 41.48, text: "Evaporation – air atas kulit sejat dan bawa haba bersama.", hl: ["Evaporation", "sejat"] },
@@ -56,7 +56,7 @@ export const MODES: Mode[] = [
     defBefore: "", defKey: "ANGIN", defAfter: " bawa haba pergi",
     tips: [
       { at: 21.92, icon: "🌀", text: "Jauhkan dari kipas & aircond" },
-      { at: 24.12, icon: "🚪", text: "Tutup portal inkubator" },
+      { at: 24.12, icon: "🚪", text: "Tutup porthole inkubator" },
       { at: 25.7, icon: "💨", text: "Panaskan oksigen yang diberi" },
     ],
   },
