@@ -1,0 +1,55 @@
+:root {
+  --bg: #f6f7fb; --card: #fff; --ink: #1d2433; --muted: #667085; --line: #e4e7ec;
+  --brand: #0e7c86; --brand-soft: #e3f4f5; --ok: #1a7f37; --ok-soft: #e7f6ec;
+  --bad: #c0392b; --bad-soft: #fdecea; --warn: #b26a00;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+.top { background: var(--brand); color: #fff; }
+.top .wrap { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+.brand { color: #fff; text-decoration: none; font-weight: 700; }
+.brand span { font-weight: 400; opacity: .85; }
+.who { font-size: 14px; opacity: .9; }
+main { padding-top: 24px; padding-bottom: 24px; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input[type=text], textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+textarea { min-height: 110px; resize: vertical; }
+.btn { display: inline-block; border: 0; border-radius: 8px; padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.spread { justify-content: space-between; }
+.topic { display: block; width: 100%; text-align: left; cursor: pointer; }
+.topic:hover { border-color: var(--brand); }
+.topic h2 { margin-bottom: 4px; }
+.pills { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.pill { font-size: 13px; background: var(--brand-soft); color: var(--brand); padding: 2px 10px; border-radius: 99px; }
+.progress { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 8px 0 16px; }
+.progress > div { height: 100%; background: var(--brand); transition: width .3s; }
+.opt { display: flex; gap: 10px; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; font: inherit; cursor: pointer; color: inherit; }
+.opt:hover:not(:disabled) { border-color: var(--brand); }
+.opt b { min-width: 22px; }
+.opt.correct { background: var(--ok-soft); border-color: var(--ok); }
+.opt.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.opt:disabled { cursor: default; }
+.explain { border-left: 4px solid var(--brand); background: var(--brand-soft); padding: 10px 14px; border-radius: 6px; margin: 6px 0 14px; }
+.explain.bad { border-color: var(--bad); background: var(--bad-soft); }
+.explain.good { border-color: var(--ok); background: var(--ok-soft); }
+.scenario { background: #fffbea; border: 1px solid #f3e2a9; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+.part { margin-bottom: 20px; }
+.marks { color: var(--muted); font-weight: 400; }
+.scheme { margin-top: 10px; border: 1px dashed var(--brand); border-radius: 10px; padding: 12px 14px; background: #fbfefe; }
+.scheme label { font-weight: 400; display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+.scheme input { margin-top: 5px; }
+.big { font-size: 44px; font-weight: 800; color: var(--brand); line-height: 1.1; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+td, th { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tag-ok { color: var(--ok); font-weight: 700; }
+.tag-bad { color: var(--bad); font-weight: 700; }
+.foot { color: var(--muted); font-size: 13px; padding-bottom: 32px; text-align: center; }
+@media print { .top, .foot, .noprint { display: none !important; } .card { break-inside: avoid; } body { background: #fff; } }
