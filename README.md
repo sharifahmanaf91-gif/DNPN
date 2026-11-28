@@ -4,7 +4,7 @@ Video pendek menegak (1080×1920) untuk DNPN 4222 Paediatric Nursing, dibina den
 
 ## Video: Termoregulasi Neonat – 4 Cara Haba Hilang
 
-- Hasil akhir: [`videos/hipotermia-neonat.mp4`](videos/hipotermia-neonat.mp4) (55 s)
+- Hasil akhir: [`docs/media/hipotermia-neonat.mp4`](docs/media/hipotermia-neonat.mp4) (55 s)
 - Narration: `public/narration.wav`
 - Kandungan: Conduction, Convection, Radiation, Evaporation + tindakan jururawat, rumusan C-C-R-E.
 - Ciri: selingan "CARA 1–4", sari kata dengan istilah penting ditanda (highlight), bar kemajuan.
@@ -66,3 +66,14 @@ Bila config Firebase diisi, pelajar wajib log masuk dengan Google dan markah dis
 
 ## Uji di komputer sendiri
 `npx http-server docs` kemudian buka http://localhost:8080
+
+## Grafik, video & gamifikasi
+| Fail | Fungsi |
+|---|---|
+| `docs/art.js` | Ilustrasi SVG untuk setiap unit & grafik utama |
+| `docs/media.js` | "Nota Visual" setiap topik: video & rajah (`docs/img/`, `docs/media/`) |
+| `docs/game.js` | XP, level, streak harian, lencana, combo, confetti |
+
+- **Tambah rajah pada topik:** letak fail dalam `docs/img/`, kemudian tambah `{ src: "img/nama.svg", caption: "..." }` dalam `docs/media.js`.
+- **Tambah gambar pada soalan:** tambah `image: "img/nama.png"` pada soalan dalam fail soalan.
+- XP, level, streak & lencana disimpan dalam peranti pelajar.

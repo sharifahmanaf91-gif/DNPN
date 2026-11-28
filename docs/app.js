@@ -3,6 +3,9 @@ const CFG = window.APP_CONFIG || {};
 const COURSE = window.COURSE || { code: "", name: "" };
 const SYL = window.SYLLABUS || [];
 const QS = window.QUESTIONS || [];
+const ART = window.ART || { unit: {}, colors: {}, hero: "" };
+const MEDIA = window.MEDIA || {};
+const G = window.GAME;
 const app = document.getElementById("app");
 const LET = "ABCDE";
 
@@ -91,9 +94,33 @@ function renderChrome(active) {
   if (isTeacher()) links.push(["teacher", "#/teacher", "Dashboard Pensyarah"]);
   $("#nav").innerHTML = user ? links.map(([k, h, t]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("") : "";
   $("#userbox").innerHTML = user
-    ? `<span>👤 ${esc(user.name)}</span><button class="btn ghost sm" id="out">${fb ? "Log keluar" : "Tukar nama"}</button>` : "";
+    ? `<a href="#/progress" class="chip" id="gchip"></a><span class="uname">👤 ${esc(user.name)}</span><button class="btn ghost sm" id="out">${fb ? "Log keluar" : "Tukar nama"}</button>` : "";
   const out = $("#out"); if (out) out.onclick = signOut;
+  updateChip();
 }
+function updateChip() {
+  const c = $("#gchip"); if (!c) return;
+  const L = G.level(), st = G.streak();
+  c.innerHTML = `<span title="Streak harian">🔥 ${st}</span><span title="Level ${L.n}: ${L.name}">${L.icon} ${G.state.xp} XP</span>`;
+}
+window.addEventListener("game", updateChip);
+
+// ---------- media helpers ----------
+const unitIcon = (u, cls = "uicon") => `<span class="${cls}">${ART.unit[u.id] || ""}</span>`;
+const qImage = (q) => (q.image ? `<figure class="qimg"><img src="${esc(q.image)}" alt="${esc(q.imageAlt || "Rajah soalan")}" data-zoom loading="lazy"/></figure>` : "");
+function visualNotes(tid) {
+  const m = MEDIA[tid]; if (!m) return "";
+  return `<div class="card visual"><h2>🎬 Nota Visual</h2><div class="vgrid">
+    ${m.video ? `<figure><video src="${esc(m.video.src)}" controls preload="metadata" playsinline></video><figcaption>${esc(m.video.caption || "")}</figcaption></figure>` : ""}
+    ${(m.images || []).map((im) => `<figure><img src="${esc(im.src)}" alt="${esc(im.caption || "")}" data-zoom loading="lazy"/><figcaption>${esc(im.caption || "")} <span class="muted">· klik untuk besarkan</span></figcaption></figure>`).join("")}
+  </div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const img = e.target.closest("[data-zoom]"); if (!img) return;
+  const lb = document.createElement("div"); lb.className = "lightbox";
+  lb.innerHTML = `<img src="${img.getAttribute("src")}" alt=""/><button class="btn sm">Tutup ✕</button>`;
+  lb.onclick = () => lb.remove(); document.body.appendChild(lb);
+});
 
 // ---------- router ----------
 function route() {
@@ -113,9 +140,10 @@ window.addEventListener("hashchange", route);
 
 // ---------- login ----------
 function viewLogin() {
-  app.innerHTML = `<div class="narrow"><div class="card hero">
-    <h1>${esc(COURSE.code)} ${esc(COURSE.name)}</h1>
-    <p>Bank soalan MCQ & MEQ ikut silibus. Latih diri, semak jawapan & skema, dan pantau kemajuan anda.</p></div>
+  app.innerHTML = `<div class="narrow"><div class="card hero herogrid">
+    <div><div class="kicker">${esc(COURSE.code)} ${esc(COURSE.name)}</div><h1>Latih tubi jadi <span class="hl">lebih seronok</span>.</h1>
+    <p>Soalan senario MCQ & MEQ ikut silibus. Kumpul XP, naik level, kumpul lencana dan jaga streak harian anda! 🔥</p></div>
+    <div class="heroart">${ART.hero}</div></div>
     <div class="card">${cloudOn
       ? `<h2>Log masuk</h2><p class="muted">Gunakan akaun Google (Gmail) anda. Markah latihan anda akan disimpan dan boleh dilihat oleh pensyarah.</p>
          <button class="btn" id="g">Log masuk dengan Google</button>`
@@ -133,21 +161,65 @@ function viewLogin() {
 // ---------- home ----------
 function viewHome() {
   const mcq = QS.filter((q) => q.type === "mcq").length;
+  const L = G.level(), st = G.streak(), dq = G.dailyQuestion(QS);
+  const first = user.name.split(" ")[0];
   app.innerHTML = `
-    <div class="card hero">
-      <h1>${esc(COURSE.code)} ${esc(COURSE.name)}</h1>
-      <p>Pilih unit untuk lihat soalan ikut topik, mulakan sesi Practice, atau bina kertas latihan sendiri.</p>
-      <div class="stats"><div><b>${SYL.length}</b>Unit</div><div><b>${mcq}</b>MCQ</div><div><b>${QS.length - mcq}</b>MEQ</div></div>
-      <div class="row" style="margin-top:18px"><a class="btn ghost" href="#/practice" style="background:#fff">Mula Practice →</a></div>
+    <div class="card hero herogrid">
+      <div>
+        <div class="kicker">Hai ${esc(first)} 👋</div>
+        <h1>Jom jadi <span class="hl">nurse</span> yang power!</h1>
+        <p>${esc(COURSE.code)} ${esc(COURSE.name)}: jawab soalan senario, kumpul XP, naik level dan pecahkan streak anda.</p>
+        <div class="row" style="margin-top:16px"><a class="btn white" href="#/practice">⚡ Mula Practice</a><a class="btn outline-w" href="#/bank">📚 Bank Soalan</a></div>
+        <div class="stats"><div><b>${SYL.length}</b>Unit</div><div><b>${mcq}</b>MCQ</div><div><b>${QS.length - mcq}</b>MEQ</div></div>
+      </div>
+      <div class="heroart">${ART.hero}</div>
     </div>
-    <h2>Silibus</h2>
+    <div class="homegrid">
+      <div class="card levelcard" id="lvl"></div>
+      <div class="card daily" id="daily"></div>
+    </div>
+    <h2 class="sec">🗂️ Pilih Unit</h2>
     <div class="grid">${SYL.map((u) => {
-      const list = qOfUnit(u.id);
-      return `<a class="card unit" href="#/bank/${u.topics[0].id}">
-        <div class="no">UNIT ${u.no}</div><h3>${esc(u.title)}</h3>
-        <div class="muted small">${u.topics.length} topik</div>
-        <div class="pills">${countPills(list)}</div></a>`;
+      const list = qOfUnit(u.id), m = G.mastery(list), col = ART.colors[u.id] || "#0e7c86";
+      return `<a class="card unit" href="#/bank/${(u.topics.find((t) => qOfTopic(t.id).length) || u.topics[0]).id}" style="--uc:${col}">
+        <div class="row" style="gap:12px;align-items:flex-start">${unitIcon(u)}
+          <div style="flex:1"><div class="no">UNIT ${u.no}</div><h3>${esc(u.title)}</h3></div></div>
+        <div class="pills">${countPills(list)}</div>
+        ${m === null ? `<div class="small muted" style="margin-top:10px">Soalan akan datang ✨</div>`
+          : `<div class="mbar"><div style="width:${m}%"></div></div><div class="small muted">${m}% dikuasai</div>`}</a>`;
     }).join("")}</div>`;
+  renderDaily(dq);
+  renderLevelCard();
+}
+
+function renderLevelCard() {
+  const box = $("#lvl"); if (!box) return;
+  const L = G.level(), st = G.streak();
+  box.innerHTML = `<div class="row spread"><div><div class="muted small">LEVEL ${L.n}</div><h2 style="margin:0">${L.icon} ${esc(L.name)}</h2></div>
+      <div class="streak ${st ? "on" : ""}"><b>🔥 ${st}</b><span>hari streak</span></div></div>
+    <div class="xpbar"><div style="width:${L.pct}%"></div></div>
+    <div class="small muted">${G.state.xp} XP ${L.next ? `· ${L.next.xp - G.state.xp} XP lagi ke <b>${esc(L.next.name)}</b> ${L.next.icon}` : "· Level maksimum! 👑"}</div>
+    <div class="small" style="margin:14px 0 6px;font-weight:700">Lencana ${G.state.badges.length}/${G.BADGES.length}</div>
+    <div class="row" style="gap:6px">${G.BADGES.map((b) => `<span class="mini ${G.state.badges.includes(b.id) ? "got" : ""}" title="${esc(b.name)}: ${esc(b.desc)}">${b.icon}</span>`).join("")}</div>
+    <a href="#/progress" class="small" style="display:inline-block;margin-top:10px">Lihat semua lencana →</a>`;
+}
+window.addEventListener("game", renderLevelCard);
+
+function renderDaily(q) {
+  const box = $("#daily"); if (!box || !q) return;
+  const u = unitByTopic[q.topic], done = G.dailyDoneToday();
+  box.innerHTML = `<div class="row spread"><h2 style="margin:0">☀️ Soalan Harian</h2><span class="pill">${done ? "Selesai hari ini ✓" : "+10 XP"}</span></div>
+    <div class="small muted" style="margin:6px 0">Unit ${u.no} · ${esc(topicById[q.topic].title)}</div>
+    <div class="qtext">${esc(q.q)}</div>
+    ${q.options.map((o, i) => `<button class="opt" data-i="${i}" ${done ? "disabled" : ""}><b>${LET[i]}.</b><span>${esc(o)}</span></button>`).join("")}
+    <div class="fb">${done ? `<div class="muted small">Datang lagi esok untuk soalan baru! 🌙</div>` : ""}</div>`;
+  if (done) { $$(".opt", box).forEach((o) => +o.dataset.i === q.answer && o.classList.add("correct")); return; }
+  $$(".opt", box).forEach((b) => (b.onclick = () => {
+    const pick = +b.dataset.i, ok = pick === q.answer;
+    $$(".opt", box).forEach((o) => { o.disabled = true; const i = +o.dataset.i; if (i === q.answer) o.classList.add("correct"); else if (i === pick) o.classList.add("wrong"); });
+    $(".fb", box).innerHTML = explainBox(q, ok, LET[q.answer]);
+    G.answer(q, ok, b, u.id); G.dailyDone(ok); if (ok) G.confetti(70);
+  }));
 }
 
 // ---------- question bank ----------
@@ -164,13 +236,14 @@ function viewBank(tid) {
   if (!topicById[tid]) tid = (SYL.flatMap((u) => u.topics).find((t) => qOfTopic(t.id).length) || SYL[0].topics[0]).id;
   const t = topicById[tid], u = unitByTopic[tid], list = qOfTopic(tid);
   app.innerHTML = `<div class="layout">${sideTree(tid)}<section>
-    <div class="card">
-      <div class="muted small">Unit ${u.no} · ${esc(u.title)}</div>
-      <h1>${esc(t.title)}</h1>
-      <div class="row spread"><div class="pills">${countPills(list)}</div>
-        ${list.length ? `<a class="btn sm" href="#/practice?topics=${tid}">Practice topik ini</a>` : ""}</div>
-      <p class="muted small" style="margin-bottom:0">Cuba jawab dahulu sebelum buka jawapan atau skema. Bank soalan tidak direkod sebagai markah. Guna <b>Practice</b> untuk sesi bermarkah.</p>
+    <div class="card topichead" style="--uc:${ART.colors[u.id] || "#0e7c86"}">
+      <div class="row" style="gap:14px;align-items:center">${unitIcon(u, "uicon lg")}
+        <div style="flex:1"><div class="muted small">Unit ${u.no} · ${esc(u.title)}</div><h1>${esc(t.title)}</h1></div></div>
+      <div class="row spread"><div class="pills">${countPills(list)}${G.mastery(list) !== null ? `<span class="pill">🎯 ${G.mastery(list)}% dikuasai</span>` : ""}</div>
+        ${list.length ? `<a class="btn sm" href="#/practice?topics=${tid}">⚡ Practice topik ini</a>` : ""}</div>
+      <p class="muted small" style="margin-bottom:0">Cuba jawab dahulu sebelum buka jawapan. Jawapan betul kali pertama = <b>+10 XP</b>. Guna <b>Practice</b> untuk sesi bermarkah.</p>
     </div>
+    ${visualNotes(tid)}
     ${list.length ? list.map((q, i) => (q.type === "mcq" ? mcqCard(q, i + 1) : meqCard(q, i + 1))).join("")
       : `<div class="card empty">Belum ada soalan untuk topik ini.</div>`}
   </section></div>`;
@@ -180,14 +253,14 @@ function viewBank(tid) {
 function mcqCard(q, n) {
   return `<div class="card" data-q="${q.id}">
     <div class="qhead"><span class="muted small">Soalan ${n}</span><span class="pill mcq">MCQ</span></div>
-    <div class="qtext">${esc(q.q)}</div>
+    ${qImage(q)}<div class="qtext">${esc(q.q)}</div>
     ${q.options.map((o, i) => `<button class="opt" data-i="${i}"><b>${LET[i]}.</b><span>${esc(o)}</span></button>`).join("")}
     <div class="fb"></div></div>`;
 }
 function meqCard(q, n) {
   return `<div class="card" data-q="${q.id}">
     <div class="qhead"><span class="muted small">Soalan ${n}</span><span class="pill meq">MEQ · ${marksOf(q)} markah</span></div>
-    <div class="scenario"><b>Senario:</b> ${esc(q.scenario)}</div>
+    <div class="scenario"><b>🩺 Senario:</b> ${esc(q.scenario)}</div>${qImage(q)}
     ${q.parts.map((p, k) => `<div class="part"><div class="pq">${esc(p.q)} <span class="marks">(${p.marks} markah)</span></div>
       <textarea placeholder="Tulis jawapan anda di sini…"></textarea>
       <div class="row" style="margin-top:6px"><button class="btn ghost sm" data-show="${k}">Tunjuk skema</button></div>
@@ -203,9 +276,11 @@ function bindBankCards() {
         const pick = +b.dataset.i;
         $$(".opt", card).forEach((o) => { o.disabled = true; const i = +o.dataset.i; if (i === q.answer) o.classList.add("correct"); else if (i === pick) o.classList.add("wrong"); });
         $(".fb", card).innerHTML = explainBox(q, pick === q.answer, LET[q.answer]);
+        G.answer(q, pick === q.answer, b, unitByTopic[q.topic].id);
+        if (pick === q.answer) card.classList.add("flash-ok"); else card.classList.add("shake");
       }));
     } else {
-      $$("[data-show]", card).forEach((b) => (b.onclick = () => { $(`[data-scheme="${b.dataset.show}"]`, card).hidden = false; b.remove(); }));
+      $$("[data-show]", card).forEach((b) => (b.onclick = () => { $(`[data-scheme="${b.dataset.show}"]`, card).hidden = false; b.remove(); G.meqPart(0); }));
     }
   });
 }
@@ -267,18 +342,19 @@ function runSession(items, type) {
   // st[i]: mcq → {pick, order}; meq → {texts[], open[], ticks[][]}
   const st = items.map((q) => (q.type === "mcq" ? { pick: null, order: shuffle(q.options.map((_, i) => i)) }
     : { texts: q.parts.map(() => ""), open: q.parts.map(() => false), ticks: q.parts.map(() => []) }));
-  let i = 0;
+  let i = 0, run = 0;
+  const xp0 = G.state.xp;
   const show = () => {
     const q = items[i], s = st[i], u = unitByTopic[q.topic];
     const done = q.type === "mcq" ? s.pick !== null : s.open.every(Boolean);
     let body;
     if (q.type === "mcq") {
-      body = `<div class="qtext">${esc(q.q)}</div>${s.order.map((oi, k) => {
+      body = `${qImage(q)}<div class="qtext">${esc(q.q)}</div>${s.order.map((oi, k) => {
         let c = ""; if (s.pick !== null) { if (oi === q.answer) c = "correct"; else if (oi === s.pick) c = "wrong"; }
         return `<button class="opt ${c}" data-oi="${oi}" ${s.pick !== null ? "disabled" : ""}><b>${LET[k]}.</b><span>${esc(q.options[oi])}</span></button>`; }).join("")}
         ${s.pick !== null ? explainBox(q, s.pick === q.answer, LET[s.order.indexOf(q.answer)]) : ""}`;
     } else {
-      body = `<div class="scenario"><b>Senario:</b> ${esc(q.scenario)}</div>${q.parts.map((p, k) => `
+      body = `<div class="scenario"><b>🩺 Senario:</b> ${esc(q.scenario)}</div>${qImage(q)}${q.parts.map((p, k) => `
         <div class="part"><div class="pq">${esc(p.q)} <span class="marks">(${p.marks} markah)</span></div>
         <textarea data-k="${k}" ${s.open[k] ? "readonly" : ""} placeholder="Tulis jawapan anda di sini…">${esc(s.texts[k])}</textarea>
         ${s.open[k] ? `<div class="scheme"><b>Skema jawapan</b> <span class="muted small">Tanda isi yang ADA dalam jawapan anda (maks ${p.marks})</span>
@@ -289,12 +365,18 @@ function runSession(items, type) {
     app.innerHTML = `<div class="narrow"><div class="card">
       <div class="row spread small muted"><span>Unit ${u.no} · ${esc(topicById[q.topic].title)}</span><span>Soalan ${i + 1} / ${items.length}</span></div>
       <div class="progress"><div style="width:${pct(i + (done ? 1 : 0), items.length)}%"></div></div>
-      <div class="qhead"><span></span><span class="pill ${q.type}">${q.type.toUpperCase()}${q.type === "meq" ? " · " + marksOf(q) + " markah" : ""}</span></div>
+      <div class="qhead"><span class="combo ${run >= 2 ? "on" : ""}">${run >= 2 ? `🔥 Combo x${run}` : ""}</span><span class="pill ${q.type}">${q.type.toUpperCase()}${q.type === "meq" ? " · " + marksOf(q) + " markah" : ""}</span></div>
       ${body}
       <div class="row spread" style="margin-top:14px"><button class="btn ghost sm" id="quit">Tamat awal</button>
         <button class="btn" id="nx" ${q.type === "mcq" && !done ? "disabled" : ""}>${i + 1 < items.length ? "Seterusnya →" : "Lihat keputusan"}</button></div>
     </div></div>`;
-    $$(".opt").forEach((b) => (b.onclick = () => { s.pick = +b.dataset.oi; show(); }));
+    $$(".opt").forEach((b) => (b.onclick = () => {
+      s.pick = +b.dataset.oi; const ok = s.pick === q.answer;
+      run = ok ? run + 1 : 0; G.combo(run); show();
+      G.answer(q, ok, $(".opt.correct"), u.id);
+      $(".narrow .card").classList.add(ok ? "flash-ok" : "shake");
+      if (ok && (run === 3 || run === 5 || (run && run % 10 === 0))) G.toast(`<span class="ti">🔥</span><div><b>Combo x${run}!</b><br>Teruskan!</div>`);
+    }));
     $$("textarea[data-k]").forEach((t) => (t.oninput = () => (s.texts[+t.dataset.k] = t.value)));
     $$("[data-open]").forEach((b) => (b.onclick = () => {
       const k = +b.dataset.open;
@@ -308,6 +390,7 @@ function runSession(items, type) {
     }));
     $("#nx").onclick = () => {
       if (q.type === "meq" && !done && !confirm("Ada bahagian yang belum disemak dengan skema (dikira 0 markah). Teruskan?")) return;
+      if (q.type === "meq") q.parts.forEach((p, k) => s.open[k] && G.meqPart(Math.min(s.ticks[k].length, p.marks)));
       if (++i < items.length) { show(); window.scrollTo(0, 0); } else finish(items.length);
     };
     $("#quit").onclick = () => { if (confirm("Tamatkan sesi sekarang? Soalan yang belum dijawab tidak dikira.")) finish(i + (done ? 1 : 0)); };
@@ -324,10 +407,13 @@ function runSession(items, type) {
     });
     app.innerHTML = `<div class="narrow"><div class="card"><p class="muted">Menyimpan keputusan…</p></div></div>`;
     await saveResult({ mode: "practice", type, score, total, count: used.length, topics: Object.keys(perTopic), perTopic });
+    G.sessionDone(score, total, used.length);
+    const gained = G.state.xp - xp0;
     const when = fmtDate(Date.now());
     app.innerHTML = `<div class="narrow">
       <div class="card"><div class="muted small">${esc(user.name)} · Practice · ${when}</div>
         <div class="big">${score} / ${total}</div><div>${pct(score, total)}% – ${feedback(pct(score, total))}</div>
+        <div class="row" style="margin-top:10px"><span class="pill big-pill">✨ +${gained} XP</span><span class="pill big-pill">${G.level().icon} Level ${G.level().n}</span><span class="pill big-pill">🔥 ${G.streak()} hari</span></div>
         <div class="row noprint" style="margin-top:14px"><a class="btn" href="#/practice">Practice lagi</a>
           <button class="btn ghost" onclick="print()">Cetak / Simpan PDF</button><a class="btn ghost" href="#/progress">Kemajuan saya</a></div></div>
       <div class="card"><h2>Ikut topik</h2><table><tr><th>Topik</th><th>Markah</th><th></th></tr>
@@ -418,6 +504,15 @@ async function viewProgress() {
   app.innerHTML = `<div class="narrow">
     <div class="card"><h1>Kemajuan Saya</h1><p class="muted">${fb ? "Disimpan dalam akaun anda." : "Mod tempatan: rekod disimpan dalam peranti ini sahaja."}</p>
       <div class="stats" style="color:var(--ink)"><div><b>${res.length}</b>sesi Practice</div><div><b>${pct(sc, tt)}%</b>purata keseluruhan</div></div></div>
+    ${(() => { const L = G.level(); return `<div class="card levelcard">
+      <div class="row spread"><div><div class="muted small">LEVEL ${L.n}</div><h2 style="margin:0">${L.icon} ${esc(L.name)}</h2></div>
+        <div class="streak ${G.streak() ? "on" : ""}"><b>🔥 ${G.streak()}</b><span>hari streak</span></div></div>
+      <div class="xpbar"><div style="width:${L.pct}%"></div></div>
+      <div class="small muted">${G.state.xp} XP · ${Object.keys(G.state.answered).length} soalan berbeza dijawab · combo terbaik ${G.state.best}</div>
+      <div class="levels">${G.LEVELS.map((l, k) => `<span class="${k < L.n ? "got" : ""}" title="${l.xp} XP">${l.icon}<small>${esc(l.name)}</small></span>`).join("")}</div></div>
+    <div class="card"><h2>🏆 Lencana (${G.state.badges.length}/${G.BADGES.length})</h2><div class="badges">
+      ${G.BADGES.map((b) => `<div class="badge ${G.state.badges.includes(b.id) ? "got" : ""}"><span>${b.icon}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`).join("")}</div>
+      <p class="muted small" style="margin-bottom:0">XP, level, streak & lencana disimpan dalam peranti ini.</p></div>`; })()}
     <div class="card"><h2>Ikut unit</h2>${SYL.filter((u) => agg[u.id]).length ? `<table><tr><th>Unit</th><th>Markah</th><th style="width:35%">Penguasaan</th></tr>
       ${SYL.filter((u) => agg[u.id]).map((u) => `<tr><td>Unit ${u.no}. ${esc(u.title)}</td><td>${agg[u.id].score}/${agg[u.id].total} (${pct(agg[u.id].score, agg[u.id].total)}%)</td><td><div class="bar"><div style="width:${pct(agg[u.id].score, agg[u.id].total)}%"></div></div></td></tr>`).join("")}</table>`
       : `<p class="muted">Belum ada sesi. <a href="#/practice">Mula Practice</a>.</p>`}</div>
