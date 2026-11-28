@@ -38,7 +38,8 @@ Laman web bank soalan MCQ & MEQ ikut silibus (Performa DNPN 4222), dihoskan di G
 
 | Fail | Fungsi |
 |---|---|
-| `docs/questions.js` | **Bank soalan – tambah/ubah soalan di sini.** Setiap soalan ada `topic` (id dari syllabus.js) |
+| `docs/questions.js` | Bank soalan asas (Unit 1, 3, 5, 7, 8). Setiap soalan ada `topic` (id dari syllabus.js) |
+| `docs/questions-u2-u3.js`, `questions-u7.js`, `questions-u8.js`, `questions-u9.js` | Soalan senario gaya NCLEX ikut unit. Fail baru mesti ditambah dalam `index.html` |
 | `docs/syllabus.js` | 11 unit & topik ikut Performa |
 | `docs/config.js` | E-mel pensyarah & config Firebase (log masuk) |
 | `firestore.rules` | Peraturan keselamatan pangkalan data (tampal di Firebase Console) |

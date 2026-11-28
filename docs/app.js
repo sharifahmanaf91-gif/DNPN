@@ -14,6 +14,18 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const fmtDate = (ms) => new Date(ms).toLocaleString("ms-MY", { dateStyle: "medium", timeStyle: "short" });
 
+// Susun semula pilihan MCQ secara tetap (ikut id soalan) supaya jawapan betul tidak
+// sentiasa di kedudukan yang sama. Susunan sama setiap kali, jadi kertas & skema konsisten.
+QS.forEach((q) => {
+  if (q.type !== "mcq") return;
+  let h = 2166136261; for (const c of q.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296);
+  const idx = q.options.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  q.options = idx.map((i) => q.options[i]);
+  q.answer = idx.indexOf(q.answer);
+});
+
 const topicById = {}, unitByTopic = {}, unitById = {};
 SYL.forEach((u, ui) => { u.no = ui + 1; unitById[u.id] = u; u.topics.forEach((t) => { topicById[t.id] = t; unitByTopic[t.id] = u; }); });
 const qOfTopic = (tid) => QS.filter((q) => q.topic === tid);
