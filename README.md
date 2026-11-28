@@ -31,21 +31,37 @@ Untuk tukar teks atau masa, edit `src/data.ts` sahaja, kemudian render semula.
 
 ---
 
-# Laman Latih Tubi MCQ & MEQ (folder `docs/`)
+# Bank Soalan DNPN 4222 (folder `docs/`)
 
-Laman web statik untuk pelajar jawab soalan MCQ dan MEQ. Tiada server atau database. Boleh dihoskan percuma di GitHub Pages.
+Laman web bank soalan MCQ & MEQ ikut silibus (Performa DNPN 4222), dihoskan di GitHub Pages:
+**https://sharifahmanaf91-gif.github.io/DNPN/**
 
 | Fail | Fungsi |
 |---|---|
-| `docs/questions.js` | **Bank soalan – edit fail ini sahaja** untuk tambah/ubah soalan & topik |
-| `docs/index.html`, `docs/app.js`, `docs/style.css` | Paparan & logik kuiz |
+| `docs/questions.js` | **Bank soalan – tambah/ubah soalan di sini.** Setiap soalan ada `topic` (id dari syllabus.js) |
+| `docs/syllabus.js` | 11 unit & topik ikut Performa |
+| `docs/config.js` | E-mel pensyarah & config Firebase (log masuk) |
+| `firestore.rules` | Peraturan keselamatan pangkalan data (tampal di Firebase Console) |
+| `docs/index.html`, `docs/app.js`, `docs/style.css` | Paparan & logik laman |
 
-**Ciri:**
-- MCQ: pilihan dikocok, maklum balas serta-merta + penerangan, markah akhir & semakan jawapan.
-- MEQ: pelajar tulis jawapan dahulu, kemudian buka skema dan tanda isi yang ditulis (self-assessment).
-- Rekod 30 latihan terakhir disimpan dalam pelayar pelajar sendiri. Butang *Cetak / Simpan PDF* untuk hantar bukti kepada pensyarah.
+## Ciri
+- **Bank Soalan** – menu silibus ikut unit/topik; jawab MCQ terus dapat penerangan, MEQ tulis jawapan kemudian buka skema.
+- **Practice** – pilih topik, jenis (MCQ/MEQ/campur) dan bilangan; sesi rawak bermarkah, keputusan ikut topik.
+- **Test Builder** – pilih soalan, jana kertas soalan + skema jawapan, cetak / simpan PDF.
+- **Kemajuan Saya** – sejarah sesi dan penguasaan ikut unit.
+- **Dashboard Pensyarah** – markah semua pelajar, purata kelas ikut unit, muat turun CSV (perlu Firebase).
 
-**Terbitkan (GitHub Pages):** Repo → *Settings* → *Pages* → *Source: Deploy from a branch* → Branch `main`, folder `/docs` → *Save*.
-Pautan untuk pelajar: `https://sharifahmanaf91-gif.github.io/DNPN/`
+## Mod tempatan vs Firebase
+Selagi `firebase.apiKey` dalam `docs/config.js` kosong, laman berjalan tanpa log masuk (pelajar taip nama, markah disimpan dalam peranti sendiri).
+Bila config Firebase diisi, pelajar wajib log masuk dengan Google dan markah disimpan dalam Firestore.
 
-**Uji di komputer sendiri:** `npx http-server docs`, kemudian buka http://localhost:8080
+### Sediakan Firebase (sekali sahaja)
+1. https://console.firebase.google.com → **Create a project** (cth. `dnpn-latihtubi`).
+2. **Build → Authentication → Get started → Sign-in method → Google → Enable.**
+3. **Authentication → Settings → Authorized domains → Add domain:** `sharifahmanaf91-gif.github.io`
+4. **Build → Firestore Database → Create database** (lokasi `asia-southeast1`, *production mode*).
+5. **Firestore → Rules:** tampal `firestore.rules` (tukar `EMAIL_PENSYARAH@gmail.com`) → **Publish**.
+6. **Project settings → Your apps → Web (</>)** → daftar app → salin nilai `firebaseConfig` ke `docs/config.js`, dan tukar `teacherEmails`.
+
+## Uji di komputer sendiri
+`npx http-server docs` kemudian buka http://localhost:8080

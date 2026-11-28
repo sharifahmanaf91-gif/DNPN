@@ -1,171 +1,149 @@
 // ============================================================
-//  BANK SOALAN DNPN 4222 – edit fail ini sahaja untuk tambah soalan
+//  BANK SOALAN DNPN 4222 – tambah soalan di sini
 // ============================================================
-//  Setiap "set" = satu topik. Salin satu blok { ... } untuk topik baru.
+//  Setiap soalan ada:
+//    id     : kod unik (cth "u7t1-m01"). Jangan ulang. Jangan tukar selepas pelajar guna.
+//    topic  : id topik dari syllabus.js (cth "u7t1" = Unit 7, Maintain thermal regulation)
+//    type   : "mcq" atau "meq"
 //
-//  MCQ:
-//    q        : soalan
-//    options  : pilihan jawapan (2–5 pilihan)
-//    answer   : nombor pilihan yang betul (MULA DARI 0 → A=0, B=1, C=2, D=3)
-//    explain  : penerangan yang ditunjuk selepas pelajar jawab
-//
-//  MEQ:
-//    scenario : kes / senario
-//    parts    : sub-soalan, setiap satu ada:
-//        q      : soalan
-//        marks  : markah penuh
-//        points : skema jawapan (1 isi = 1 markah). Pelajar tanda isi yang
-//                 mereka tulis untuk dapat markah sendiri (self-assessment).
+//  MCQ:  q, options (2–5 pilihan), answer (0 = A, 1 = B, 2 = C, 3 = D), explain
+//  MEQ:  scenario, parts: [{ q, marks, points: [isi skema, 1 isi = 1 markah] }]
 // ============================================================
 
-window.QUIZ_SETS = [
-  {
-    id: "termoregulasi-neonat",
-    title: "Termoregulasi Neonat & Hipotermia",
-    description: "4 cara haba hilang (C-C-R-E), pencegahan dan pengurusan hipotermia neonat.",
-    mcq: [
-      {
-        q: "Why is a newborn at higher risk of heat loss compared to an adult?",
-        options: [
-          "Thick skin and large amount of subcutaneous fat",
-          "Large body surface area to body weight ratio and thin skin",
-          "Ability to shiver effectively",
-          "Small head in proportion to the body",
-        ],
-        answer: 1,
-        explain: "Neonat ada nisbah luas permukaan badan : berat yang besar, kulit nipis dan lemak bawah kulit sikit, jadi haba cepat hilang. Neonat juga tidak boleh menggigil (shivering) dengan berkesan.",
-      },
-      {
-        q: "A nurse places a newborn on a cold weighing scale without a cloth. This heat loss is through:",
-        options: ["Convection", "Radiation", "Conduction", "Evaporation"],
-        answer: 2,
-        explain: "Conduction = haba pindah bila baby SENTUH permukaan sejuk. Alas penimbang dengan tuala yang dah dipanaskan.",
-      },
-      {
-        q: "A baby's cot is placed under an air-conditioner vent. Which type of heat loss is most likely?",
-        options: ["Convection", "Conduction", "Evaporation", "Radiation"],
-        answer: 0,
-        explain: "Convection = ANGIN / aliran udara bawa haba pergi. Jauhkan baby dari kipas dan aircond, tutup porthole inkubator.",
-      },
-      {
-        q: "Heat loss to a cold window near the cot, even though the baby does not touch it, is called:",
-        options: ["Conduction", "Radiation", "Convection", "Evaporation"],
-        answer: 1,
-        explain: "Radiation = haba TERPANCAR ke objek sejuk berdekatan tanpa sentuhan. Letak katil jauh dari tingkap dan dinding sejuk.",
-      },
-      {
-        q: "The MOST important immediate action to prevent evaporative heat loss after birth is:",
-        options: [
-          "Give a bath immediately",
-          "Place the baby near the window for light",
-          "Dry the baby immediately, especially the head, and remove wet linen",
-          "Weigh the baby on a bare scale",
-        ],
-        answer: 2,
-        explain: "Evaporation = air atas kulit SEJAT dan bawa haba. Keringkan baby serta-merta (terutama kepala), buang kain basah dan tangguhkan mandi.",
-      },
-      {
-        q: "According to WHO, the normal axillary temperature range for a newborn is:",
-        options: ["35.0 – 36.0 °C", "36.0 – 36.4 °C", "36.5 – 37.5 °C", "37.6 – 38.5 °C"],
-        answer: 2,
-        explain: "WHO: suhu normal neonat 36.5–37.5 °C. 36.0–36.4 °C = hipotermia ringan (cold stress), 32.0–35.9 °C = sederhana, <32 °C = teruk.",
-      },
-      {
-        q: "Newborns produce heat mainly through:",
-        options: [
-          "Shivering",
-          "Non-shivering thermogenesis by brown adipose tissue",
-          "Increased crying only",
-          "Sweating",
-        ],
-        answer: 1,
-        explain: "Neonat hasilkan haba melalui non-shivering thermogenesis – metabolisme brown fat (lemak perang). Proses ini guna banyak oksigen dan glukosa.",
-      },
-      {
-        q: "Which complication may result from neonatal hypothermia?",
-        options: ["Hyperglycaemia", "Hypoglycaemia", "Polycythaemia only", "Hypertension"],
-        answer: 1,
-        explain: "Cold stress tingkatkan penggunaan glukosa & oksigen → hipoglisemia, hipoksia, asidosis metabolik dan respiratory distress.",
-      },
-      {
-        q: "The first bath for a healthy term newborn should ideally be delayed for:",
-        options: ["10 minutes", "1 hour", "At least 24 hours", "7 days"],
-        answer: 2,
-        explain: "WHO mencadangkan mandi pertama ditangguh sekurang-kurangnya 24 jam (minimum 6 jam jika tidak dapat), dan hanya bila suhu baby stabil.",
-      },
-      {
-        q: "Which intervention helps prevent heat loss in a stable newborn immediately after delivery?",
-        options: [
-          "Separate baby from mother for observation",
-          "Skin-to-skin contact with the mother and put on a cap",
-          "Leave baby unclothed under a fan",
-          "Use cold stethoscope for assessment",
-        ],
-        answer: 1,
-        explain: "Skin-to-skin dengan ibu + pakai topi (kepala = kawasan besar kehilangan haba). Panaskan tangan dan stetoskop sebelum sentuh baby.",
-      },
-    ],
-    meq: [
-      {
-        scenario: "Baby A, a term male newborn, was delivered 30 minutes ago in a labour room with the air-conditioner on. He is lying wet on the resuscitaire with the incubator portholes open. His axillary temperature is 35.8 °C, he is lethargic and his skin is cool and mottled.",
-        parts: [
-          {
-            q: "a) Based on the temperature, classify Baby A's condition.",
-            marks: 1,
-            points: ["Moderate hypothermia (32.0 – 35.9 °C)"],
-          },
-          {
-            q: "b) Identify FOUR (4) mechanisms of heat loss that may be happening to Baby A and give one example from the scenario for each.",
-            marks: 4,
-            points: [
-              "Evaporation – baby is still wet",
-              "Convection – air-conditioner / open incubator portholes",
-              "Conduction – lying on a cold surface / cold linen",
-              "Radiation – cold objects or walls nearby",
-            ],
-          },
-          {
-            q: "c) Describe FIVE (5) nursing interventions to manage Baby A.",
-            marks: 5,
-            points: [
-              "Dry the baby immediately, especially the head, and remove wet linen",
-              "Rewarm: skin-to-skin with mother or place under radiant warmer / in pre-warmed incubator",
-              "Cover with warm blanket and put on a cap",
-              "Close incubator portholes, keep away from air-conditioner / fan, reduce draught",
-              "Monitor temperature regularly (e.g. every 15–30 min) until stable",
-              "Check blood glucose (risk of hypoglycaemia) and encourage early breastfeeding",
-              "Observe for respiratory distress / apnoea and inform the doctor",
-            ],
-          },
-        ],
-      },
-      {
-        scenario: "You are assigned to give health education to a first-time mother before discharge on how to keep her newborn warm at home.",
-        parts: [
-          {
-            q: "List FIVE (5) points of health education you would give the mother.",
-            marks: 5,
-            points: [
-              "Dress the baby in suitable layers and put on a cap / socks if the room is cold",
-              "Keep the baby away from fan / air-conditioner draught and cold windows",
-              "Change wet nappies or clothes immediately",
-              "Practise skin-to-skin / kangaroo mother care",
-              "Breastfeed frequently (on demand)",
-              "Bath quickly in a warm room and dry the baby immediately",
-              "Recognise signs of cold: cool hands/feet, lethargy, poor feeding – seek help early",
-            ],
-          },
-        ],
-      },
-    ],
-  },
+window.QUESTIONS = [
+  // ---------------- UNIT 1 ----------------
+  { id: "u1t3-m01", topic: "u1t3", type: "mcq",
+    q: "According to Erikson, the psychosocial task of a toddler (1–3 years) is:",
+    options: ["Trust vs mistrust", "Autonomy vs shame and doubt", "Initiative vs guilt", "Industry vs inferiority"],
+    answer: 1,
+    explain: "Toddler: autonomy vs shame & doubt. Bayi: trust vs mistrust. Prasekolah: initiative vs guilt. Umur sekolah: industry vs inferiority." },
+  { id: "u1t3-m02", topic: "u1t3", type: "mcq",
+    q: "A 4-year-old child believes that the moon follows him. According to Piaget, this child is in the:",
+    options: ["Sensorimotor stage", "Preoperational stage", "Concrete operational stage", "Formal operational stage"],
+    answer: 1,
+    explain: "Preoperational (2–7 tahun): pemikiran egosentrik, animisme dan magical thinking." },
 
-  // ---------- CONTOH: salin blok di bawah untuk topik baru ----------
-  // {
-  //   id: "demam-kanak-kanak",
-  //   title: "Fever in Children",
-  //   description: "Pengurusan demam kanak-kanak.",
-  //   mcq: [ { q: "...", options: ["...", "...", "...", "..."], answer: 0, explain: "..." } ],
-  //   meq: [ { scenario: "...", parts: [ { q: "...", marks: 2, points: ["...", "..."] } ] } ],
-  // },
+  // ---------------- UNIT 3 ----------------
+  { id: "u3t1-m01", topic: "u3t1", type: "mcq",
+    q: "A 12 kg child is prescribed paracetamol 15 mg/kg. The syrup available is 120 mg/5 ml. How many ml should be given?",
+    options: ["5 ml", "6 ml", "7.5 ml", "10 ml"],
+    answer: 2,
+    explain: "Dos = 15 × 12 = 180 mg. Isipadu = (180 ÷ 120) × 5 = 7.5 ml." },
+
+  // ---------------- UNIT 5 ----------------
+  { id: "u5t2-m01", topic: "u5t2", type: "mcq",
+    q: "Using the Holliday–Segar formula, the daily maintenance fluid requirement for a 15 kg child is:",
+    options: ["1000 ml", "1250 ml", "1500 ml", "1750 ml"],
+    answer: 1,
+    explain: "10 kg pertama × 100 ml = 1000 ml; 5 kg seterusnya × 50 ml = 250 ml. Jumlah = 1250 ml/hari." },
+
+  // ---------------- UNIT 7: Thermal regulation ----------------
+  { id: "u7t1-m01", topic: "u7t1", type: "mcq",
+    q: "Why is a newborn at higher risk of heat loss compared to an adult?",
+    options: ["Thick skin and large amount of subcutaneous fat", "Large body surface area to body weight ratio and thin skin", "Ability to shiver effectively", "Small head in proportion to the body"],
+    answer: 1,
+    explain: "Neonat ada nisbah luas permukaan badan : berat yang besar, kulit nipis dan lemak bawah kulit sikit, jadi haba cepat hilang. Neonat juga tidak boleh menggigil (shivering) dengan berkesan." },
+  { id: "u7t1-m02", topic: "u7t1", type: "mcq",
+    q: "A nurse places a newborn on a cold weighing scale without a cloth. This heat loss is through:",
+    options: ["Convection", "Radiation", "Conduction", "Evaporation"],
+    answer: 2,
+    explain: "Conduction = haba pindah bila baby SENTUH permukaan sejuk. Alas penimbang dengan tuala yang dah dipanaskan." },
+  { id: "u7t1-m03", topic: "u7t1", type: "mcq",
+    q: "A baby's cot is placed under an air-conditioner vent. Which type of heat loss is most likely?",
+    options: ["Convection", "Conduction", "Evaporation", "Radiation"],
+    answer: 0,
+    explain: "Convection = ANGIN / aliran udara bawa haba pergi. Jauhkan baby dari kipas dan aircond, tutup porthole inkubator." },
+  { id: "u7t1-m04", topic: "u7t1", type: "mcq",
+    q: "Heat loss to a cold window near the cot, even though the baby does not touch it, is called:",
+    options: ["Conduction", "Radiation", "Convection", "Evaporation"],
+    answer: 1,
+    explain: "Radiation = haba TERPANCAR ke objek sejuk berdekatan tanpa sentuhan. Letak katil jauh dari tingkap dan dinding sejuk." },
+  { id: "u7t1-m05", topic: "u7t1", type: "mcq",
+    q: "The MOST important immediate action to prevent evaporative heat loss after birth is:",
+    options: ["Give a bath immediately", "Place the baby near the window for light", "Dry the baby immediately, especially the head, and remove wet linen", "Weigh the baby on a bare scale"],
+    answer: 2,
+    explain: "Evaporation = air atas kulit SEJAT dan bawa haba. Keringkan baby serta-merta (terutama kepala), buang kain basah dan tangguhkan mandi." },
+  { id: "u7t1-m06", topic: "u7t1", type: "mcq",
+    q: "According to WHO, the normal axillary temperature range for a newborn is:",
+    options: ["35.0 – 36.0 °C", "36.0 – 36.4 °C", "36.5 – 37.5 °C", "37.6 – 38.5 °C"],
+    answer: 2,
+    explain: "WHO: suhu normal neonat 36.5–37.5 °C. 36.0–36.4 °C = hipotermia ringan (cold stress), 32.0–35.9 °C = sederhana, <32 °C = teruk." },
+  { id: "u7t1-m07", topic: "u7t1", type: "mcq",
+    q: "Newborns produce heat mainly through:",
+    options: ["Shivering", "Non-shivering thermogenesis by brown adipose tissue", "Increased crying only", "Sweating"],
+    answer: 1,
+    explain: "Neonat hasilkan haba melalui non-shivering thermogenesis – metabolisme brown fat (lemak perang). Proses ini guna banyak oksigen dan glukosa." },
+  { id: "u7t1-m08", topic: "u7t1", type: "mcq",
+    q: "Which complication may result from neonatal hypothermia?",
+    options: ["Hyperglycaemia", "Hypoglycaemia", "Polycythaemia only", "Hypertension"],
+    answer: 1,
+    explain: "Cold stress tingkatkan penggunaan glukosa & oksigen → hipoglisemia, hipoksia, asidosis metabolik dan respiratory distress." },
+  { id: "u7t1-m09", topic: "u7t1", type: "mcq",
+    q: "The first bath for a healthy term newborn should ideally be delayed for:",
+    options: ["10 minutes", "1 hour", "At least 24 hours", "7 days"],
+    answer: 2,
+    explain: "WHO mencadangkan mandi pertama ditangguh sekurang-kurangnya 24 jam (minimum 6 jam jika tidak dapat), dan hanya bila suhu baby stabil." },
+  { id: "u7t1-m10", topic: "u7t1", type: "mcq",
+    q: "Which intervention helps prevent heat loss in a stable newborn immediately after delivery?",
+    options: ["Separate baby from mother for observation", "Skin-to-skin contact with the mother and put on a cap", "Leave baby unclothed under a fan", "Use cold stethoscope for assessment"],
+    answer: 1,
+    explain: "Skin-to-skin dengan ibu + pakai topi (kepala = kawasan besar kehilangan haba). Panaskan tangan dan stetoskop sebelum sentuh baby." },
+  { id: "u7t1-e01", topic: "u7t1", type: "meq",
+    scenario: "Baby A, a term male newborn, was delivered 30 minutes ago in a labour room with the air-conditioner on. He is lying wet on the resuscitaire with the incubator portholes open. His axillary temperature is 35.8 °C, he is lethargic and his skin is cool and mottled.",
+    parts: [
+      { q: "a) Based on the temperature, classify Baby A's condition.", marks: 1,
+        points: ["Moderate hypothermia (32.0 – 35.9 °C)"] },
+      { q: "b) Identify FOUR (4) mechanisms of heat loss that may be happening to Baby A and give one example from the scenario for each.", marks: 4,
+        points: ["Evaporation – baby is still wet", "Convection – air-conditioner / open incubator portholes", "Conduction – lying on a cold surface / cold linen", "Radiation – cold objects or walls nearby"] },
+      { q: "c) Describe FIVE (5) nursing interventions to manage Baby A.", marks: 5,
+        points: ["Dry the baby immediately, especially the head, and remove wet linen", "Rewarm: skin-to-skin with mother or place under radiant warmer / in pre-warmed incubator", "Cover with warm blanket and put on a cap", "Close incubator portholes, keep away from air-conditioner / fan, reduce draught", "Monitor temperature regularly (e.g. every 15–30 min) until stable", "Check blood glucose (risk of hypoglycaemia) and encourage early breastfeeding", "Observe for respiratory distress / apnoea and inform the doctor"] },
+    ] },
+  { id: "u7t1-e02", topic: "u7t1", type: "meq",
+    scenario: "You are assigned to give health education to a first-time mother before discharge on how to keep her newborn warm at home.",
+    parts: [
+      { q: "List FIVE (5) points of health education you would give the mother.", marks: 5,
+        points: ["Dress the baby in suitable layers and put on a cap / socks if the room is cold", "Keep the baby away from fan / air-conditioner draught and cold windows", "Change wet nappies or clothes immediately", "Practise skin-to-skin / kangaroo mother care", "Breastfeed frequently (on demand)", "Bath quickly in a warm room and dry the baby immediately", "Recognise signs of cold: cool hands/feet, lethargy, poor feeding – seek help early"] },
+    ] },
+
+  // ---------------- UNIT 7: Neonatal jaundice ----------------
+  { id: "u7t2-m01", topic: "u7t2", type: "mcq",
+    q: "Jaundice that appears within the first 24 hours of life is considered:",
+    options: ["Physiological jaundice", "Breast milk jaundice", "Pathological jaundice", "Normal and needs no action"],
+    answer: 2,
+    explain: "Jaundis dalam 24 jam pertama sentiasa dianggap patologi (cth. ABO/Rh incompatibility, G6PD deficiency, sepsis) dan perlu dirujuk segera." },
+  { id: "u7t2-m02", topic: "u7t2", type: "mcq",
+    q: "In Malaysia, which condition is routinely screened at birth because it is an important cause of severe neonatal jaundice?",
+    options: ["Phenylketonuria", "G6PD deficiency", "Cystic fibrosis", "Galactosaemia"],
+    answer: 1,
+    explain: "Saringan G6PD (cord blood) dibuat untuk semua bayi di Malaysia. Bayi G6PD deficient berisiko hemolisis dan hiperbilirubinemia teruk." },
+  { id: "u7t2-m03", topic: "u7t2", type: "mcq",
+    q: "Kernicterus is caused by deposition of which substance in the brain?",
+    options: ["Conjugated bilirubin", "Unconjugated bilirubin", "Haemoglobin", "Urobilinogen"],
+    answer: 1,
+    explain: "Bilirubin tak terkonjugat (larut lemak) boleh merentasi blood–brain barrier dan merosakkan basal ganglia → kernicterus." },
+
+  // ---------------- UNIT 8: Fever ----------------
+  { id: "u8t1-m01", topic: "u8t1", type: "mcq",
+    q: "Which of the following is NOT recommended to reduce fever in a child?",
+    options: ["Give paracetamol as prescribed", "Encourage oral fluids", "Remove excess clothing", "Sponge with alcohol or cold water"],
+    answer: 3,
+    explain: "Alkohol boleh diserap melalui kulit dan air sejuk menyebabkan menggigil serta vasokonstriksi (suhu teras boleh naik). Tidak disyorkan." },
+  { id: "u8t1-m02", topic: "u8t1", type: "mcq",
+    q: "The usual oral paracetamol dose for a child is:",
+    options: ["1–2 mg/kg/dose", "10–15 mg/kg/dose every 4–6 hours", "50 mg/kg/dose every 2 hours", "100 mg/kg/dose once daily"],
+    answer: 1,
+    explain: "Paracetamol 10–15 mg/kg/dos setiap 4–6 jam, tidak melebihi dos maksimum harian (60 mg/kg/hari untuk kebanyakan kanak-kanak)." },
+  { id: "u8t2-m01", topic: "u8t2", type: "mcq",
+    q: "Simple febrile seizures commonly occur in children aged:",
+    options: ["Below 1 month", "6 months to 5 years", "6 to 12 years", "Adolescents"],
+    answer: 1,
+    explain: "Febrile seizure lazim pada umur 6 bulan hingga 5 tahun, berkait dengan demam tanpa jangkitan sistem saraf pusat." },
+  { id: "u8t2-e01", topic: "u8t2", type: "meq",
+    scenario: "Adam, 2 years old, is admitted with a temperature of 39.2 °C. In the ward he suddenly develops generalised tonic-clonic movements.",
+    parts: [
+      { q: "a) List FOUR (4) immediate nursing actions during the seizure.", marks: 4,
+        points: ["Stay with the child and call for help, note the time the seizure starts", "Place the child on the side (recovery position) to keep the airway clear", "Do not put anything into the mouth / do not restrain the child", "Remove dangerous objects and protect the head", "Give oxygen and suction secretions if needed", "Observe and record duration and type of seizure"] },
+      { q: "b) State THREE (3) points of health education for Adam's parents.", marks: 3,
+        points: ["Explain febrile seizure is usually harmless and often does not recur", "Manage fever: paracetamol as prescribed, light clothing, encourage fluids", "First aid at home: side position, nothing in the mouth, time the seizure", "Bring the child to hospital if seizure lasts more than 5 minutes or recurs"] },
+    ] },
 ];

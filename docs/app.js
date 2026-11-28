@@ -1,223 +1,453 @@
-(() => {
-  const SETS = window.QUIZ_SETS || [];
-  const app = document.getElementById("app");
-  const LETTERS = "ABCDE";
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+// DNPN 4222 – Bank Soalan (SPA tanpa build, hash routing)
+const CFG = window.APP_CONFIG || {};
+const COURSE = window.COURSE || { code: "", name: "" };
+const SYL = window.SYLLABUS || [];
+const QS = window.QUESTIONS || [];
+const app = document.getElementById("app");
+const LET = "ABCDE";
 
-  const store = {
-    get name() { return localStorage.getItem("dnpn_name") || ""; },
-    set name(v) { localStorage.setItem("dnpn_name", v); },
-    history() { try { return JSON.parse(localStorage.getItem("dnpn_hist") || "[]"); } catch { return []; } },
-    add(rec) { const h = store.history(); h.unshift(rec); localStorage.setItem("dnpn_hist", JSON.stringify(h.slice(0, 30))); },
-  };
+// ---------- helpers ----------
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const fmtDate = (ms) => new Date(ms).toLocaleString("ms-MY", { dateStyle: "medium", timeStyle: "short" });
 
-  function setWho() { document.getElementById("who").textContent = store.name ? "👤 " + store.name : ""; }
-  document.getElementById("homeLink").onclick = (e) => { e.preventDefault(); home(); };
+const topicById = {}, unitByTopic = {}, unitById = {};
+SYL.forEach((u, ui) => { u.no = ui + 1; unitById[u.id] = u; u.topics.forEach((t) => { topicById[t.id] = t; unitByTopic[t.id] = u; }); });
+const qOfTopic = (tid) => QS.filter((q) => q.topic === tid);
+const qOfUnit = (uid) => QS.filter((q) => unitByTopic[q.topic]?.id === uid);
+const marksOf = (q) => (q.type === "mcq" ? 1 : q.parts.reduce((a, p) => a + p.marks, 0));
+const countPills = (list) => {
+  const m = list.filter((q) => q.type === "mcq").length, e = list.length - m;
+  return `<span class="pill mcq">${m} MCQ</span><span class="pill meq">${e} MEQ</span>`;
+};
 
-  // ---------------- HOME ----------------
-  function home() {
-    setWho();
-    const hist = store.history();
-    app.innerHTML = `
-      <div class="card">
-        <h1>Latih Tubi MCQ & MEQ</h1>
-        <p class="muted">Jawab soalan, semak jawapan serta-merta dan baca penerangan untuk tambah kefahaman.</p>
-        <label for="nm">Nama pelajar</label>
-        <input id="nm" type="text" placeholder="Contoh: Nur Aisyah binti Ali" value="${esc(store.name)}" />
-      </div>
-      <h2>Pilih topik</h2>
-      ${SETS.map((s, i) => `
-        <div class="card topic" data-i="${i}">
-          <h2>${esc(s.title)}</h2>
-          <div class="muted">${esc(s.description || "")}</div>
-          <div class="pills">
-            <span class="pill">${(s.mcq || []).length} MCQ</span>
-            <span class="pill">${(s.meq || []).length} MEQ</span>
-          </div>
-        </div>`).join("")}
-      ${hist.length ? `
-        <div class="card"><h2>Rekod latihan saya (peranti ini)</h2>
-          <table><tr><th>Tarikh</th><th>Topik</th><th>Jenis</th><th>Markah</th></tr>
-          ${hist.slice(0, 10).map((h) => `<tr><td>${esc(new Date(h.at).toLocaleString("ms-MY"))}</td><td>${esc(h.topic)}</td><td>${esc(h.type)}</td><td>${h.score}/${h.total} (${pct(h.score, h.total)}%)</td></tr>`).join("")}
-          </table></div>` : ""}`;
-    const nm = document.getElementById("nm");
-    nm.oninput = () => { store.name = nm.value.trim(); setWho(); };
-    app.querySelectorAll(".topic").forEach((el) => (el.onclick = () => {
-      if (!store.name) { nm.focus(); nm.style.borderColor = "var(--bad)"; nm.placeholder = "Sila isi nama dahulu"; return; }
-      chooseMode(SETS[+el.dataset.i]);
+// ---------- user / storage ----------
+let user = null;           // {uid, name, email}
+let fb = null;             // firebase handles when cloud mode is on
+const cloudOn = !!CFG.firebase?.apiKey;
+const isTeacher = () => !!(user?.email && (CFG.teacherEmails || []).map((e) => e.toLowerCase()).includes(user.email.toLowerCase()));
+
+const local = {
+  get name() { return localStorage.getItem("dnpn_name") || ""; },
+  set name(v) { localStorage.setItem("dnpn_name", v); },
+  results() { try { return JSON.parse(localStorage.getItem("dnpn_results") || "[]"); } catch { return []; } },
+  addResult(r) { const a = local.results(); a.unshift(r); localStorage.setItem("dnpn_results", JSON.stringify(a.slice(0, 200))); },
+};
+
+async function initCloud() {
+  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(base + "firebase-app.js"), import(base + "firebase-auth.js"), import(base + "firebase-firestore.js"),
+  ]);
+  const fapp = initializeApp(CFG.firebase);
+  fb = { A, F, auth: A.getAuth(fapp), db: F.getFirestore(fapp) };
+  await new Promise((res) => A.onAuthStateChanged(fb.auth, (u) => {
+    user = u ? { uid: u.uid, name: u.displayName || u.email, email: u.email } : null;
+    res(); route();
+  }));
+}
+const signIn = () => fb.A.signInWithPopup(fb.auth, new fb.A.GoogleAuthProvider()).catch((e) => alert("Log masuk gagal: " + e.message));
+const signOut = () => (fb ? fb.A.signOut(fb.auth) : (local.name = "", user = null, route()));
+
+async function saveResult(r) {
+  r = { ...r, name: user.name, email: user.email || "" };
+  if (fb) {
+    try { await fb.F.addDoc(fb.F.collection(fb.db, "results"), { ...r, uid: user.uid, at: fb.F.serverTimestamp() }); }
+    catch (e) { alert("Markah tidak dapat disimpan ke pelayan: " + e.message); }
+  } else local.addResult({ ...r, at: Date.now() });
+}
+const norm = (d) => ({ ...d, at: d.at?.toMillis ? d.at.toMillis() : d.at || Date.now() });
+async function myResults() {
+  if (!fb) return local.results();
+  const F = fb.F;
+  const s = await F.getDocs(F.query(F.collection(fb.db, "results"), F.where("uid", "==", user.uid)));
+  return s.docs.map((d) => norm(d.data())).sort((a, b) => b.at - a.at);
+}
+async function allResults() {
+  const F = fb.F;
+  const s = await F.getDocs(F.query(F.collection(fb.db, "results"), F.orderBy("at", "desc"), F.limit(2000)));
+  return s.docs.map((d) => norm(d.data()));
+}
+
+// ---------- chrome ----------
+function renderChrome(active) {
+  const links = [["home", "#/", "Utama"], ["bank", "#/bank", "Bank Soalan"], ["practice", "#/practice", "Practice"],
+    ["builder", "#/builder", "Test Builder"], ["progress", "#/progress", "Kemajuan Saya"]];
+  if (isTeacher()) links.push(["teacher", "#/teacher", "Dashboard Pensyarah"]);
+  $("#nav").innerHTML = user ? links.map(([k, h, t]) => `<a href="${h}" class="${k === active ? "on" : ""}">${t}</a>`).join("") : "";
+  $("#userbox").innerHTML = user
+    ? `<span>👤 ${esc(user.name)}</span><button class="btn ghost sm" id="out">${fb ? "Log keluar" : "Tukar nama"}</button>` : "";
+  const out = $("#out"); if (out) out.onclick = signOut;
+}
+
+// ---------- router ----------
+function route() {
+  if (cloudOn && !fb) return;
+  const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");
+  const parts = path.split("/").filter(Boolean);
+  const params = new URLSearchParams(qs || "");
+  if (!user && !cloudOn && local.name) user = { uid: "local", name: local.name, email: "" };
+  if (!user) { renderChrome(""); return viewLogin(); }
+  const page = parts[0] || "home";
+  renderChrome(page);
+  window.scrollTo(0, 0);
+  const views = { home: viewHome, bank: () => viewBank(parts[1]), practice: () => viewPractice(params), builder: viewBuilder, progress: viewProgress, teacher: viewTeacher };
+  (views[page] || viewHome)();
+}
+window.addEventListener("hashchange", route);
+
+// ---------- login ----------
+function viewLogin() {
+  app.innerHTML = `<div class="narrow"><div class="card hero">
+    <h1>${esc(COURSE.code)} ${esc(COURSE.name)}</h1>
+    <p>Bank soalan MCQ & MEQ ikut silibus. Latih diri, semak jawapan & skema, dan pantau kemajuan anda.</p></div>
+    <div class="card">${cloudOn
+      ? `<h2>Log masuk</h2><p class="muted">Gunakan akaun Google (Gmail) anda. Markah latihan anda akan disimpan dan boleh dilihat oleh pensyarah.</p>
+         <button class="btn" id="g">Log masuk dengan Google</button>`
+      : `<h2>Masukkan nama anda</h2>
+         <input type="text" id="nm" placeholder="Contoh: Nur Aisyah binti Ali" />
+         <div class="row" style="margin-top:12px"><button class="btn" id="go">Mula</button></div>
+         <p class="muted small">Mod tempatan: markah disimpan dalam peranti ini sahaja.</p>`}</div></div>`;
+  if (cloudOn) $("#g").onclick = signIn;
+  else {
+    const go = () => { const v = $("#nm").value.trim(); if (!v) return $("#nm").focus(); local.name = v; route(); };
+    $("#go").onclick = go; $("#nm").onkeydown = (e) => e.key === "Enter" && go();
+  }
+}
+
+// ---------- home ----------
+function viewHome() {
+  const mcq = QS.filter((q) => q.type === "mcq").length;
+  app.innerHTML = `
+    <div class="card hero">
+      <h1>${esc(COURSE.code)} ${esc(COURSE.name)}</h1>
+      <p>Pilih unit untuk lihat soalan ikut topik, mulakan sesi Practice, atau bina kertas latihan sendiri.</p>
+      <div class="stats"><div><b>${SYL.length}</b>Unit</div><div><b>${mcq}</b>MCQ</div><div><b>${QS.length - mcq}</b>MEQ</div></div>
+      <div class="row" style="margin-top:18px"><a class="btn ghost" href="#/practice" style="background:#fff">Mula Practice →</a></div>
+    </div>
+    <h2>Silibus</h2>
+    <div class="grid">${SYL.map((u) => {
+      const list = qOfUnit(u.id);
+      return `<a class="card unit" href="#/bank/${u.topics[0].id}">
+        <div class="no">UNIT ${u.no}</div><h3>${esc(u.title)}</h3>
+        <div class="muted small">${u.topics.length} topik</div>
+        <div class="pills">${countPills(list)}</div></a>`;
+    }).join("")}</div>`;
+}
+
+// ---------- question bank ----------
+function sideTree(activeTopic) {
+  return `<aside class="side">${SYL.map((u) => `
+    <details ${unitByTopic[activeTopic]?.id === u.id ? "open" : ""}>
+      <summary>Unit ${u.no}. ${esc(u.title)}</summary>
+      ${u.topics.map((t) => { const n = qOfTopic(t.id).length;
+        return `<a href="#/bank/${t.id}" class="${t.id === activeTopic ? "on" : ""}"><span>${esc(t.title)}</span><span class="cnt ${n ? "" : "zero"}">${n}</span></a>`; }).join("")}
+    </details>`).join("")}</aside>`;
+}
+
+function viewBank(tid) {
+  if (!topicById[tid]) tid = (SYL.flatMap((u) => u.topics).find((t) => qOfTopic(t.id).length) || SYL[0].topics[0]).id;
+  const t = topicById[tid], u = unitByTopic[tid], list = qOfTopic(tid);
+  app.innerHTML = `<div class="layout">${sideTree(tid)}<section>
+    <div class="card">
+      <div class="muted small">Unit ${u.no} · ${esc(u.title)}</div>
+      <h1>${esc(t.title)}</h1>
+      <div class="row spread"><div class="pills">${countPills(list)}</div>
+        ${list.length ? `<a class="btn sm" href="#/practice?topics=${tid}">Practice topik ini</a>` : ""}</div>
+      <p class="muted small" style="margin-bottom:0">Cuba jawab dahulu sebelum buka jawapan atau skema. Bank soalan tidak direkod sebagai markah. Guna <b>Practice</b> untuk sesi bermarkah.</p>
+    </div>
+    ${list.length ? list.map((q, i) => (q.type === "mcq" ? mcqCard(q, i + 1) : meqCard(q, i + 1))).join("")
+      : `<div class="card empty">Belum ada soalan untuk topik ini.</div>`}
+  </section></div>`;
+  bindBankCards();
+}
+
+function mcqCard(q, n) {
+  return `<div class="card" data-q="${q.id}">
+    <div class="qhead"><span class="muted small">Soalan ${n}</span><span class="pill mcq">MCQ</span></div>
+    <div class="qtext">${esc(q.q)}</div>
+    ${q.options.map((o, i) => `<button class="opt" data-i="${i}"><b>${LET[i]}.</b><span>${esc(o)}</span></button>`).join("")}
+    <div class="fb"></div></div>`;
+}
+function meqCard(q, n) {
+  return `<div class="card" data-q="${q.id}">
+    <div class="qhead"><span class="muted small">Soalan ${n}</span><span class="pill meq">MEQ · ${marksOf(q)} markah</span></div>
+    <div class="scenario"><b>Senario:</b> ${esc(q.scenario)}</div>
+    ${q.parts.map((p, k) => `<div class="part"><div class="pq">${esc(p.q)} <span class="marks">(${p.marks} markah)</span></div>
+      <textarea placeholder="Tulis jawapan anda di sini…"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn ghost sm" data-show="${k}">Tunjuk skema</button></div>
+      <div class="scheme" data-scheme="${k}" hidden><b>Skema jawapan</b> <span class="muted small">(1 isi = 1 markah, maks ${p.marks})</span>
+        <ul>${p.points.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul></div></div>`).join("")}
+  </div>`;
+}
+function bindBankCards() {
+  $$("[data-q]").forEach((card) => {
+    const q = QS.find((x) => x.id === card.dataset.q);
+    if (q.type === "mcq") {
+      $$(".opt", card).forEach((b) => (b.onclick = () => {
+        const pick = +b.dataset.i;
+        $$(".opt", card).forEach((o) => { o.disabled = true; const i = +o.dataset.i; if (i === q.answer) o.classList.add("correct"); else if (i === pick) o.classList.add("wrong"); });
+        $(".fb", card).innerHTML = explainBox(q, pick === q.answer, LET[q.answer]);
+      }));
+    } else {
+      $$("[data-show]", card).forEach((b) => (b.onclick = () => { $(`[data-scheme="${b.dataset.show}"]`, card).hidden = false; b.remove(); }));
+    }
+  });
+}
+const explainBox = (q, ok, letter) => `<div class="explain ${ok ? "good" : "bad"}"><b>${ok ? "✅ Betul!" : "❌ Kurang tepat."}</b>
+  Jawapan: <b>${letter}. ${esc(q.options[q.answer])}</b>${q.explain ? `<div style="margin-top:6px">${esc(q.explain)}</div>` : ""}</div>`;
+
+// ---------- topic picker (practice + builder) ----------
+function topicPicker(selected) {
+  return `<div class="picker">${SYL.map((u) => {
+    const n = qOfUnit(u.id).length;
+    const allOn = u.topics.every((t) => selected.has(t.id));
+    return `<details ${u.topics.some((t) => selected.has(t.id)) ? "open" : ""}>
+      <summary><input type="checkbox" data-unit="${u.id}" ${allOn ? "checked" : ""} ${n ? "" : "disabled"}/> <b>Unit ${u.no}.</b> ${esc(u.title)} <span class="cnt ${n ? "" : "zero"}">(${n})</span></summary>
+      <div class="topics">${u.topics.map((t) => { const c = qOfTopic(t.id).length;
+        return `<label><input type="checkbox" data-topic="${t.id}" ${selected.has(t.id) ? "checked" : ""} ${c ? "" : "disabled"}/> ${esc(t.title)} <span class="cnt ${c ? "" : "zero"}">(${c})</span></label>`; }).join("")}</div>
+    </details>`; }).join("")}</div>`;
+}
+function bindPicker(root, onChange) {
+  $$("[data-unit]", root).forEach((cb) => {
+    cb.onclick = (e) => e.stopPropagation();
+    cb.onchange = () => { $$(`[data-topic]`, cb.closest("details")).forEach((t) => { if (!t.disabled) t.checked = cb.checked; }); onChange(); };
+  });
+  $$("[data-topic]", root).forEach((cb) => (cb.onchange = () => {
+    const d = cb.closest("details"), all = $$("[data-topic]:not(:disabled)", d);
+    $("[data-unit]", d).checked = all.length && all.every((x) => x.checked); onChange();
+  }));
+}
+const pickedTopics = (root) => $$("[data-topic]:checked", root).map((x) => x.dataset.topic);
+
+// ---------- practice ----------
+function viewPractice(params) {
+  const pre = new Set((params.get("topics") || "").split(",").filter((x) => topicById[x]));
+  let type = "mixed", count = 10;
+  app.innerHTML = `<div class="narrow">
+    <div class="card"><h1>Practice</h1><p class="muted">Pilih topik, jenis soalan dan bilangan. Soalan dipilih secara rawak dan markah anda direkod.</p></div>
+    <div class="card" id="cfg">
+      <h3>1. Topik</h3>
+      <div class="row" style="margin-bottom:10px"><button class="btn ghost sm" id="all">Pilih semua</button><button class="btn ghost sm" id="none">Kosongkan</button></div>
+      ${topicPicker(pre)}
+      <h3 style="margin-top:16px">2. Jenis soalan</h3>
+      <div class="seg" id="type"><button data-v="mixed" class="on">Campur</button><button data-v="mcq">MCQ</button><button data-v="meq">MEQ</button></div>
+      <h3 style="margin-top:16px">3. Bilangan soalan</h3>
+      <div class="seg" id="count"><button data-v="5">5</button><button data-v="10" class="on">10</button><button data-v="20">20</button><button data-v="999">Semua</button></div>
+      <div class="row spread" style="margin-top:20px"><span class="muted" id="avail"></span><button class="btn" id="start">Mula Practice</button></div>
+    </div></div>`;
+  const cfg = $("#cfg");
+  const pool = () => { const ts = new Set(pickedTopics(cfg)); return QS.filter((q) => ts.has(q.topic) && (type === "mixed" || q.type === type)); };
+  const upd = () => { const n = pool().length; $("#avail").textContent = `${n} soalan tersedia · sesi ini: ${Math.min(n, count)} soalan`; $("#start").disabled = !n; };
+  bindPicker(cfg, upd);
+  const setAll = (v) => { $$("[data-topic]:not(:disabled),[data-unit]:not(:disabled)", cfg).forEach((c) => (c.checked = v)); upd(); };
+  $("#all").onclick = () => setAll(true); $("#none").onclick = () => setAll(false);
+  $$("#type button").forEach((b) => (b.onclick = () => { $$("#type button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); type = b.dataset.v; upd(); }));
+  $$("#count button").forEach((b) => (b.onclick = () => { $$("#count button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); count = +b.dataset.v; upd(); }));
+  $("#start").onclick = () => runSession(shuffle(pool()).slice(0, count), type);
+  if (!pre.size) setAll(true); else upd();
+}
+
+function runSession(items, type) {
+  // st[i]: mcq → {pick, order}; meq → {texts[], open[], ticks[][]}
+  const st = items.map((q) => (q.type === "mcq" ? { pick: null, order: shuffle(q.options.map((_, i) => i)) }
+    : { texts: q.parts.map(() => ""), open: q.parts.map(() => false), ticks: q.parts.map(() => []) }));
+  let i = 0;
+  const show = () => {
+    const q = items[i], s = st[i], u = unitByTopic[q.topic];
+    const done = q.type === "mcq" ? s.pick !== null : s.open.every(Boolean);
+    let body;
+    if (q.type === "mcq") {
+      body = `<div class="qtext">${esc(q.q)}</div>${s.order.map((oi, k) => {
+        let c = ""; if (s.pick !== null) { if (oi === q.answer) c = "correct"; else if (oi === s.pick) c = "wrong"; }
+        return `<button class="opt ${c}" data-oi="${oi}" ${s.pick !== null ? "disabled" : ""}><b>${LET[k]}.</b><span>${esc(q.options[oi])}</span></button>`; }).join("")}
+        ${s.pick !== null ? explainBox(q, s.pick === q.answer, LET[s.order.indexOf(q.answer)]) : ""}`;
+    } else {
+      body = `<div class="scenario"><b>Senario:</b> ${esc(q.scenario)}</div>${q.parts.map((p, k) => `
+        <div class="part"><div class="pq">${esc(p.q)} <span class="marks">(${p.marks} markah)</span></div>
+        <textarea data-k="${k}" ${s.open[k] ? "readonly" : ""} placeholder="Tulis jawapan anda di sini…">${esc(s.texts[k])}</textarea>
+        ${s.open[k] ? `<div class="scheme"><b>Skema jawapan</b> <span class="muted small">Tanda isi yang ADA dalam jawapan anda (maks ${p.marks})</span>
+            ${p.points.map((pt, j) => `<label><input type="checkbox" data-k="${k}" data-j="${j}" ${s.ticks[k].includes(j) ? "checked" : ""}/><span>${esc(pt)}</span></label>`).join("")}
+            <b>Markah: <span id="g${k}">${Math.min(s.ticks[k].length, p.marks)}</span> / ${p.marks}</b></div>`
+          : `<div class="row" style="margin-top:6px"><button class="btn ghost sm" data-open="${k}">Semak dengan skema</button></div>`}</div>`).join("")}`;
+    }
+    app.innerHTML = `<div class="narrow"><div class="card">
+      <div class="row spread small muted"><span>Unit ${u.no} · ${esc(topicById[q.topic].title)}</span><span>Soalan ${i + 1} / ${items.length}</span></div>
+      <div class="progress"><div style="width:${pct(i + (done ? 1 : 0), items.length)}%"></div></div>
+      <div class="qhead"><span></span><span class="pill ${q.type}">${q.type.toUpperCase()}${q.type === "meq" ? " · " + marksOf(q) + " markah" : ""}</span></div>
+      ${body}
+      <div class="row spread" style="margin-top:14px"><button class="btn ghost sm" id="quit">Tamat awal</button>
+        <button class="btn" id="nx" ${q.type === "mcq" && !done ? "disabled" : ""}>${i + 1 < items.length ? "Seterusnya →" : "Lihat keputusan"}</button></div>
+    </div></div>`;
+    $$(".opt").forEach((b) => (b.onclick = () => { s.pick = +b.dataset.oi; show(); }));
+    $$("textarea[data-k]").forEach((t) => (t.oninput = () => (s.texts[+t.dataset.k] = t.value)));
+    $$("[data-open]").forEach((b) => (b.onclick = () => {
+      const k = +b.dataset.open;
+      if (!s.texts[k].trim() && !confirm("Anda belum tulis jawapan. Buka skema juga?")) return;
+      s.open[k] = true; show();
     }));
-  }
-
-  function chooseMode(set) {
-    app.innerHTML = `
-      <div class="card">
-        <div class="muted">Topik</div><h1>${esc(set.title)}</h1>
-        <p class="muted">${esc(set.description || "")}</p>
-        <div class="row">
-          <button class="btn" id="m1" ${set.mcq?.length ? "" : "disabled"}>Mula MCQ (${set.mcq?.length || 0})</button>
-          <button class="btn" id="m2" ${set.meq?.length ? "" : "disabled"}>Mula MEQ (${set.meq?.length || 0})</button>
-          <button class="btn ghost" id="bk">← Kembali</button>
-        </div>
-      </div>
-      <div class="card muted"><b>MCQ</b>: pilih satu jawapan, terus dapat maklum balas & penerangan.<br>
-      <b>MEQ</b>: tulis jawapan anda dahulu, kemudian buka skema jawapan dan tanda isi yang anda tulis untuk dapat markah.</div>`;
-    document.getElementById("m1").onclick = () => runMCQ(set);
-    document.getElementById("m2").onclick = () => runMEQ(set);
-    document.getElementById("bk").onclick = home;
-  }
-
-  // ---------------- MCQ ----------------
-  function runMCQ(set) {
-    const qs = shuffle(set.mcq).map((q) => {
-      const order = shuffle(q.options.map((_, i) => i));
-      return { ...q, order };
+    $$(".scheme input").forEach((cb) => (cb.onchange = () => {
+      const k = +cb.dataset.k, j = +cb.dataset.j;
+      s.ticks[k] = cb.checked ? [...s.ticks[k], j] : s.ticks[k].filter((x) => x !== j);
+      $("#g" + k).textContent = Math.min(s.ticks[k].length, q.parts[k].marks);
+    }));
+    $("#nx").onclick = () => {
+      if (q.type === "meq" && !done && !confirm("Ada bahagian yang belum disemak dengan skema (dikira 0 markah). Teruskan?")) return;
+      if (++i < items.length) { show(); window.scrollTo(0, 0); } else finish(items.length);
+    };
+    $("#quit").onclick = () => { if (confirm("Tamatkan sesi sekarang? Soalan yang belum dijawab tidak dikira.")) finish(i + (done ? 1 : 0)); };
+  };
+  const finish = async (n) => {
+    const used = items.slice(0, n);
+    if (!used.length) return (location.hash = "#/practice");
+    const perTopic = {}; let score = 0, total = 0;
+    const rows = used.map((q, k) => {
+      const s = st[k], got = q.type === "mcq" ? (s.pick === q.answer ? 1 : 0) : q.parts.reduce((a, p, j) => a + Math.min(s.ticks[j].length, p.marks), 0);
+      const max = marksOf(q); score += got; total += max;
+      const pt = (perTopic[q.topic] ||= { score: 0, total: 0 }); pt.score += got; pt.total += max;
+      return { q, s, got, max };
     });
-    const picks = [];
-    let i = 0;
-
-    function show() {
-      const q = qs[i];
-      const answered = picks[i] !== undefined;
-      app.innerHTML = `
-        <div class="card">
-          <div class="row spread"><span class="muted">${esc(set.title)} · MCQ</span><span class="muted">Soalan ${i + 1} / ${qs.length}</span></div>
-          <div class="progress"><div style="width:${pct(i + (answered ? 1 : 0), qs.length)}%"></div></div>
-          <h2>${esc(q.q)}</h2>
-          ${q.order.map((oi, k) => {
-            let cls = "";
-            if (answered) { if (oi === q.answer) cls = "correct"; else if (oi === picks[i]) cls = "wrong"; }
-            return `<button class="opt ${cls}" data-oi="${oi}" ${answered ? "disabled" : ""}><b>${LETTERS[k]}.</b><span>${esc(q.options[oi])}</span></button>`;
-          }).join("")}
-          ${answered ? `
-            <div class="explain ${picks[i] === q.answer ? "good" : "bad"}">
-              <b>${picks[i] === q.answer ? "✅ Betul!" : "❌ Kurang tepat."}</b>
-              Jawapan: <b>${LETTERS[q.order.indexOf(q.answer)]}. ${esc(q.options[q.answer])}</b>
-              ${q.explain ? `<div style="margin-top:6px">${esc(q.explain)}</div>` : ""}
-            </div>
-            <div class="row"><button class="btn" id="nx">${i + 1 < qs.length ? "Soalan seterusnya →" : "Lihat keputusan"}</button></div>` : ""}
-        </div>`;
-      app.querySelectorAll(".opt").forEach((b) => (b.onclick = () => { picks[i] = +b.dataset.oi; show(); }));
-      const nx = document.getElementById("nx");
-      if (nx) nx.onclick = () => { if (++i < qs.length) show(); else result(); };
-      window.scrollTo(0, 0);
-    }
-
-    function result() {
-      const score = qs.filter((q, k) => picks[k] === q.answer).length;
-      store.add({ at: Date.now(), topic: set.title, type: "MCQ", score, total: qs.length });
-      app.innerHTML = `
-        <div class="card">
-          <div class="muted">${esc(store.name)} · ${esc(set.title)} · MCQ · ${esc(new Date().toLocaleString("ms-MY"))}</div>
-          <div class="big">${score} / ${qs.length}</div>
-          <div>${pct(score, qs.length)}% – ${feedback(pct(score, qs.length))}</div>
-          <div class="row noprint" style="margin-top:14px">
-            <button class="btn" id="again">Cuba lagi</button>
-            <button class="btn ghost" id="pr">Cetak / Simpan PDF</button>
-            <button class="btn ghost" id="hm">Menu utama</button>
-          </div>
-        </div>
-        <div class="card"><h2>Semakan jawapan</h2>
-          <table><tr><th>#</th><th>Soalan</th><th>Jawapan anda</th><th></th></tr>
-          ${qs.map((q, k) => `<tr><td>${k + 1}</td><td>${esc(q.q)}<div class="muted" style="font-size:13px">Betul: ${esc(q.options[q.answer])}</div></td>
-            <td>${esc(q.options[picks[k]])}</td><td>${picks[k] === q.answer ? '<span class="tag-ok">✓</span>' : '<span class="tag-bad">✗</span>'}</td></tr>`).join("")}
-          </table></div>`;
-      bindResult(() => runMCQ(set));
-    }
-    show();
-  }
-
-  // ---------------- MEQ ----------------
-  function runMEQ(set) {
-    const cases = set.meq;
-    const state = cases.map((c) => c.parts.map(() => ({ text: "", open: false, ticks: [] })));
-    let i = 0;
-
-    function show() {
-      const c = cases[i];
-      app.innerHTML = `
-        <div class="card">
-          <div class="row spread"><span class="muted">${esc(set.title)} · MEQ</span><span class="muted">Kes ${i + 1} / ${cases.length}</span></div>
-          <div class="progress"><div style="width:${pct(i, cases.length)}%"></div></div>
-          <div class="scenario"><b>Senario:</b> ${esc(c.scenario)}</div>
-          ${c.parts.map((p, k) => {
-            const s = state[i][k];
-            const got = Math.min(s.ticks.length, p.marks);
-            return `
-            <div class="part" data-k="${k}">
-              <label>${esc(p.q)} <span class="marks">(${p.marks} markah)</span></label>
-              <textarea data-k="${k}" placeholder="Tulis jawapan anda di sini..." ${s.open ? "readonly" : ""}>${esc(s.text)}</textarea>
-              ${s.open ? `
-                <div class="scheme">
-                  <b>Skema jawapan</b> <span class="muted">– tanda isi yang ADA dalam jawapan anda (maks ${p.marks} markah)</span>
-                  ${p.points.map((pt, j) => `<label><input type="checkbox" data-k="${k}" data-j="${j}" ${s.ticks.includes(j) ? "checked" : ""}/> <span>${esc(pt)}</span></label>`).join("")}
-                  <div style="margin-top:6px"><b>Markah: <span id="got${k}">${got}</span> / ${p.marks}</b></div>
-                </div>` : `<div class="row" style="margin-top:8px"><button class="btn ghost" data-open="${k}">Semak dengan skema</button></div>`}
-            </div>`;
-          }).join("")}
-          <div class="row"><button class="btn" id="nx">${i + 1 < cases.length ? "Kes seterusnya →" : "Lihat keputusan"}</button></div>
-        </div>`;
-
-      app.querySelectorAll("textarea").forEach((t) => (t.oninput = () => (state[i][+t.dataset.k].text = t.value)));
-      app.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => {
-        const k = +b.dataset.open;
-        if (!state[i][k].text.trim() && !confirm("Anda belum tulis jawapan. Buka skema juga?")) return;
-        state[i][k].open = true; show();
-      }));
-      app.querySelectorAll(".scheme input").forEach((cb) => (cb.onchange = () => {
-        const s = state[i][+cb.dataset.k], j = +cb.dataset.j;
-        s.ticks = cb.checked ? [...s.ticks, j] : s.ticks.filter((x) => x !== j);
-        document.getElementById("got" + cb.dataset.k).textContent = Math.min(s.ticks.length, c.parts[+cb.dataset.k].marks);
-      }));
-      document.getElementById("nx").onclick = () => {
-        if (state[i].some((s) => !s.open) && !confirm("Ada bahagian yang belum disemak dengan skema (markah 0). Teruskan?")) return;
-        if (++i < cases.length) show(); else result();
-      };
-      window.scrollTo(0, 0);
-    }
-
-    function result() {
-      let score = 0, total = 0;
-      const rows = [];
-      cases.forEach((c, ci) => c.parts.forEach((p, k) => {
-        const g = Math.min(state[ci][k].ticks.length, p.marks);
-        score += g; total += p.marks;
-        rows.push({ ci, p, g, text: state[ci][k].text });
-      }));
-      store.add({ at: Date.now(), topic: set.title, type: "MEQ", score, total });
-      app.innerHTML = `
-        <div class="card">
-          <div class="muted">${esc(store.name)} · ${esc(set.title)} · MEQ · ${esc(new Date().toLocaleString("ms-MY"))}</div>
-          <div class="big">${score} / ${total}</div>
-          <div>${pct(score, total)}% – ${feedback(pct(score, total))}</div>
-          <div class="row noprint" style="margin-top:14px">
-            <button class="btn" id="again">Cuba lagi</button>
-            <button class="btn ghost" id="pr">Cetak / Simpan PDF</button>
-            <button class="btn ghost" id="hm">Menu utama</button>
-          </div>
-        </div>
-        <div class="card"><h2>Jawapan saya</h2>
-          ${rows.map((r) => `<div class="part"><b>Kes ${r.ci + 1} – ${esc(r.p.q)}</b> <span class="marks">(${r.g}/${r.p.marks})</span>
-            <div style="white-space:pre-wrap;border-left:3px solid var(--line);padding-left:10px;margin-top:4px">${esc(r.text) || '<span class="muted">(tiada jawapan)</span>'}</div></div>`).join("")}
-        </div>`;
-      bindResult(() => runMEQ(set));
-    }
-    show();
-  }
-
-  function feedback(p) {
-    if (p >= 80) return "Cemerlang! 🌟";
-    if (p >= 60) return "Bagus, ulang kaji bahagian yang salah. 👍";
-    if (p >= 40) return "Boleh diperbaiki – baca semula nota & penerangan. 📖";
-    return "Teruskan berusaha – cuba lagi selepas ulang kaji. 💪";
-  }
-  function bindResult(again) {
-    document.getElementById("again").onclick = again;
-    document.getElementById("pr").onclick = () => window.print();
-    document.getElementById("hm").onclick = home;
+    app.innerHTML = `<div class="narrow"><div class="card"><p class="muted">Menyimpan keputusan…</p></div></div>`;
+    await saveResult({ mode: "practice", type, score, total, count: used.length, topics: Object.keys(perTopic), perTopic });
+    const when = fmtDate(Date.now());
+    app.innerHTML = `<div class="narrow">
+      <div class="card"><div class="muted small">${esc(user.name)} · Practice · ${when}</div>
+        <div class="big">${score} / ${total}</div><div>${pct(score, total)}% – ${feedback(pct(score, total))}</div>
+        <div class="row noprint" style="margin-top:14px"><a class="btn" href="#/practice">Practice lagi</a>
+          <button class="btn ghost" onclick="print()">Cetak / Simpan PDF</button><a class="btn ghost" href="#/progress">Kemajuan saya</a></div></div>
+      <div class="card"><h2>Ikut topik</h2><table><tr><th>Topik</th><th>Markah</th><th></th></tr>
+        ${Object.entries(perTopic).map(([t, v]) => `<tr><td>Unit ${unitByTopic[t].no} · ${esc(topicById[t].title)}</td><td>${v.score}/${v.total}</td><td style="width:35%"><div class="bar"><div style="width:${pct(v.score, v.total)}%"></div></div></td></tr>`).join("")}</table></div>
+      <div class="card"><h2>Semakan jawapan</h2><table><tr><th>#</th><th>Soalan</th><th>Markah</th></tr>
+        ${rows.map((r, k) => `<tr><td>${k + 1}</td><td>${esc(r.q.type === "mcq" ? r.q.q : r.q.scenario)}
+          ${r.q.type === "mcq" ? `<div class="small muted">Jawapan anda: ${esc(r.q.options[r.s.pick] ?? "–")} · Betul: <b>${esc(r.q.options[r.q.answer])}</b></div>` : ""}</td>
+          <td class="${r.got === r.max ? "ok" : r.got ? "" : "no-ok"}">${r.got}/${r.max}</td></tr>`).join("")}</table></div></div>`;
     window.scrollTo(0, 0);
-  }
+  };
+  show();
+}
+function feedback(p) {
+  if (p >= 80) return "Cemerlang! 🌟";
+  if (p >= 60) return "Bagus – ulang kaji bahagian yang salah. 👍";
+  if (p >= 40) return "Boleh diperbaiki – baca semula nota & penerangan. 📖";
+  return "Teruskan berusaha – ulang kaji dan cuba lagi. 💪";
+}
 
-  home();
-})();
+// ---------- test builder ----------
+function viewBuilder() {
+  const chosen = new Set();
+  app.innerHTML = `<div class="layout"><div class="card noprint" id="bp" style="margin:0">
+      <h2>1. Pilih topik</h2>${topicPicker(new Set())}
+      <h2 style="margin-top:16px">2. Tetapan kertas</h2>
+      <label class="f">Tajuk</label><input type="text" id="title" value="${esc(COURSE.code)} ${esc(COURSE.name)} – Kertas Latihan" />
+      <label class="f">Masa</label><input type="text" id="time" value="1 jam" />
+      <label class="f"><input type="checkbox" id="key" checked /> Sertakan skema jawapan (halaman berasingan)</label>
+      <label class="f"><input type="checkbox" id="lines" checked /> Sertakan ruang jawapan bergaris untuk MEQ</label>
+    </div>
+    <section><div class="card noprint">
+      <div class="row spread"><h2 style="margin:0">3. Pilih soalan</h2>
+        <div class="row"><input type="number" id="rn" value="10" min="1" style="width:80px"/><button class="btn ghost sm" id="rand">Pilih MCQ rawak</button>
+        <button class="btn ghost sm" id="allq">Pilih semua</button><button class="btn ghost sm" id="clr">Kosongkan</button></div></div>
+      <div id="qlist" class="muted" style="margin-top:12px">Pilih topik di sebelah kiri dahulu.</div>
+      <div class="row spread" style="margin-top:14px"><span id="sum" class="muted"></span><button class="btn" id="gen" disabled>Jana kertas soalan</button></div>
+    </div><div id="paper"></div></section></div>`;
+  const bp = $("#bp");
+  const pool = () => { const ts = new Set(pickedTopics(bp)); return QS.filter((q) => ts.has(q.topic)); };
+  const sum = () => { const sel = QS.filter((q) => chosen.has(q.id));
+    $("#sum").textContent = `${sel.filter((q) => q.type === "mcq").length} MCQ, ${sel.filter((q) => q.type === "meq").length} MEQ dipilih · ${sel.reduce((a, q) => a + marksOf(q), 0)} markah`;
+    $("#gen").disabled = !sel.length; };
+  const list = () => {
+    const p = pool();
+    $("#qlist").innerHTML = p.length ? p.map((q) => `<label class="qpick"><input type="checkbox" data-id="${q.id}" ${chosen.has(q.id) ? "checked" : ""}/>
+      <span><span class="pill ${q.type}">${q.type.toUpperCase()}</span> <span class="small muted">Unit ${unitByTopic[q.topic].no} · ${esc(topicById[q.topic].title)}</span><br>${esc(q.type === "mcq" ? q.q : q.scenario)}</span></label>`).join("")
+      : "Tiada soalan untuk topik yang dipilih.";
+    $$("#qlist [data-id]").forEach((c) => (c.onchange = () => { c.checked ? chosen.add(c.dataset.id) : chosen.delete(c.dataset.id); sum(); }));
+    sum();
+  };
+  bindPicker(bp, list);
+  $("#rand").onclick = () => { const m = shuffle(pool().filter((q) => q.type === "mcq" && !chosen.has(q.id))).slice(0, +$("#rn").value || 0); m.forEach((q) => chosen.add(q.id)); list(); };
+  $("#allq").onclick = () => { pool().forEach((q) => chosen.add(q.id)); list(); };
+  $("#clr").onclick = () => { chosen.clear(); list(); };
+  $("#gen").onclick = () => {
+    const sel = QS.filter((q) => chosen.has(q.id)), mcq = sel.filter((q) => q.type === "mcq"), meq = sel.filter((q) => q.type === "meq");
+    const total = sel.reduce((a, q) => a + marksOf(q), 0), lines = $("#lines").checked;
+    $("#paper").innerHTML = `<div class="row noprint" style="margin-bottom:10px"><button class="btn" onclick="print()">Cetak / Simpan PDF</button></div>
+      <div class="paper"><h1>${esc($("#title").value)}</h1><div class="sub">Masa: ${esc($("#time").value)} · Jumlah markah: ${total}</div>
+      <div class="idbox">Nama: ................................................................ No. Matrik: ............................<br>Tarikh: ..................................</div>
+      ${mcq.length ? `<h2>BAHAGIAN A: MCQ (${mcq.length} markah)</h2><p><i>Jawab semua soalan. Pilih SATU jawapan yang paling tepat.</i></p>
+        ${mcq.map((q, k) => `<div class="pq">${k + 1}. ${esc(q.q)}<ol class="abc">${q.options.map((o) => `<li>${esc(o)}</li>`).join("")}</ol></div>`).join("")}` : ""}
+      ${meq.length ? `<h2>BAHAGIAN ${mcq.length ? "B" : "A"}: MEQ (${meq.reduce((a, q) => a + marksOf(q), 0)} markah)</h2><p><i>Jawab semua soalan.</i></p>
+        ${meq.map((q, k) => `<div class="pq"><b>Soalan ${k + 1}</b><br>${esc(q.scenario)}
+          ${q.parts.map((p) => `<div style="margin-top:8px">${esc(p.q)} <i>(${p.marks} markah)</i></div>${lines ? '<div class="lines"></div>'.repeat(Math.max(3, p.marks * 2)) : ""}`).join("")}</div>`).join("")}` : ""}
+      ${$("#key").checked ? `<div class="key"><h1>SKEMA JAWAPAN</h1>
+        ${mcq.length ? `<h2>Bahagian A: MCQ</h2><table>${mcq.map((q, k) => `<tr><td style="width:40px">${k + 1}.</td><td style="width:40px"><b>${LET[q.answer]}</b></td><td>${esc(q.explain || "")}</td></tr>`).join("")}</table>` : ""}
+        ${meq.length ? `<h2>Bahagian ${mcq.length ? "B" : "A"}: MEQ</h2>${meq.map((q, k) => `<div class="pq"><b>Soalan ${k + 1}</b>${q.parts.map((p) => `<div style="margin-top:6px">${esc(p.q)} <i>(${p.marks} markah)</i><ul>${p.points.map((pt) => `<li>${esc(pt)}</li>`).join("")}</ul></div>`).join("")}</div>`).join("")}` : ""}
+      </div>` : ""}</div>`;
+    $("#paper").scrollIntoView({ behavior: "smooth" });
+  };
+}
+
+// ---------- progress ----------
+function unitSummary(results) {
+  const agg = {};
+  results.forEach((r) => Object.entries(r.perTopic || {}).forEach(([t, v]) => {
+    const u = unitByTopic[t]?.id; if (!u) return;
+    const a = (agg[u] ||= { score: 0, total: 0 }); a.score += v.score; a.total += v.total;
+  }));
+  return agg;
+}
+async function viewProgress() {
+  app.innerHTML = `<div class="narrow"><div class="card"><p class="muted">Memuatkan kemajuan…</p></div></div>`;
+  let res; try { res = await myResults(); } catch (e) { app.innerHTML = `<div class="narrow card">Gagal memuatkan: ${esc(e.message)}</div>`; return; }
+  const agg = unitSummary(res);
+  const sc = res.reduce((a, r) => a + r.score, 0), tt = res.reduce((a, r) => a + r.total, 0);
+  app.innerHTML = `<div class="narrow">
+    <div class="card"><h1>Kemajuan Saya</h1><p class="muted">${fb ? "Disimpan dalam akaun anda." : "Mod tempatan: rekod disimpan dalam peranti ini sahaja."}</p>
+      <div class="stats" style="color:var(--ink)"><div><b>${res.length}</b>sesi Practice</div><div><b>${pct(sc, tt)}%</b>purata keseluruhan</div></div></div>
+    <div class="card"><h2>Ikut unit</h2>${SYL.filter((u) => agg[u.id]).length ? `<table><tr><th>Unit</th><th>Markah</th><th style="width:35%">Penguasaan</th></tr>
+      ${SYL.filter((u) => agg[u.id]).map((u) => `<tr><td>Unit ${u.no}. ${esc(u.title)}</td><td>${agg[u.id].score}/${agg[u.id].total} (${pct(agg[u.id].score, agg[u.id].total)}%)</td><td><div class="bar"><div style="width:${pct(agg[u.id].score, agg[u.id].total)}%"></div></div></td></tr>`).join("")}</table>`
+      : `<p class="muted">Belum ada sesi. <a href="#/practice">Mula Practice</a>.</p>`}</div>
+    ${res.length ? `<div class="card"><h2>Sejarah sesi</h2><div class="tablewrap"><table><tr><th>Tarikh</th><th>Topik</th><th>Jenis</th><th>Markah</th></tr>
+      ${res.slice(0, 50).map((r) => `<tr><td>${fmtDate(r.at)}</td><td class="small">${(r.topics || []).map((t) => esc(topicById[t]?.title || t)).join(", ")}</td><td>${esc((r.type || "").toUpperCase())}</td><td>${r.score}/${r.total} (${pct(r.score, r.total)}%)</td></tr>`).join("")}</table></div></div>` : ""}
+  </div>`;
+}
+
+// ---------- teacher dashboard ----------
+async function viewTeacher() {
+  if (!fb) { app.innerHTML = `<div class="narrow card"><h1>Dashboard Pensyarah</h1><p>Dashboard memerlukan Firebase. Isi <code>firebase</code> dalam <code>config.js</code> dahulu.</p></div>`; return; }
+  if (!isTeacher()) { app.innerHTML = `<div class="narrow card">Halaman ini untuk pensyarah sahaja.</div>`; return; }
+  app.innerHTML = `<div class="card"><p class="muted">Memuatkan keputusan pelajar…</p></div>`;
+  let res; try { res = await allResults(); } catch (e) { app.innerHTML = `<div class="card">Gagal memuatkan: ${esc(e.message)}<br><span class="muted small">Pastikan firestore.rules sudah diterbitkan dengan e-mel pensyarah.</span></div>`; return; }
+  const students = {};
+  res.forEach((r) => { const s = (students[r.uid] ||= { name: r.name, email: r.email, n: 0, score: 0, total: 0, last: 0 }); s.n++; s.score += r.score; s.total += r.total; s.last = Math.max(s.last, r.at); });
+  const agg = unitSummary(res);
+  const draw = (filter = "") => {
+    const f = filter.toLowerCase(), rows = res.filter((r) => !f || (r.name + " " + r.email).toLowerCase().includes(f));
+    $("#tres").innerHTML = rows.slice(0, 300).map((r) => `<tr><td>${fmtDate(r.at)}</td><td>${esc(r.name)}<div class="small muted">${esc(r.email)}</div></td>
+      <td class="small">${(r.topics || []).map((t) => esc(topicById[t]?.title || t)).join(", ")}</td><td>${esc((r.type || "").toUpperCase())}</td><td>${r.score}/${r.total} (${pct(r.score, r.total)}%)</td></tr>`).join("");
+  };
+  app.innerHTML = `
+    <div class="card"><div class="row spread"><div><h1>Dashboard Pensyarah</h1><p class="muted" style="margin:0">${Object.keys(students).length} pelajar · ${res.length} sesi Practice</p></div>
+      <button class="btn" id="csv">Muat turun CSV (Excel)</button></div></div>
+    <div class="card"><h2>Purata kelas ikut unit</h2>${SYL.filter((u) => agg[u.id]).length ? `<table><tr><th>Unit</th><th>Purata</th><th style="width:35%"></th></tr>
+      ${SYL.filter((u) => agg[u.id]).map((u) => `<tr><td>Unit ${u.no}. ${esc(u.title)}</td><td>${pct(agg[u.id].score, agg[u.id].total)}%</td><td><div class="bar"><div style="width:${pct(agg[u.id].score, agg[u.id].total)}%"></div></div></td></tr>`).join("")}</table>` : `<p class="muted">Belum ada data.</p>`}</div>
+    <div class="card"><h2>Pelajar</h2><div class="tablewrap"><table><tr><th>Nama</th><th>Sesi</th><th>Purata</th><th>Terakhir aktif</th></tr>
+      ${Object.values(students).sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<tr><td>${esc(s.name)}<div class="small muted">${esc(s.email)}</div></td><td>${s.n}</td><td>${pct(s.score, s.total)}%</td><td>${fmtDate(s.last)}</td></tr>`).join("")}</table></div></div>
+    <div class="card"><div class="row spread"><h2 style="margin:0">Semua sesi</h2><input type="text" id="flt" placeholder="Cari nama / e-mel…" style="max-width:260px"/></div>
+      <div class="tablewrap"><table><thead><tr><th>Tarikh</th><th>Pelajar</th><th>Topik</th><th>Jenis</th><th>Markah</th></tr></thead><tbody id="tres"></tbody></table></div></div>`;
+  draw(); $("#flt").oninput = (e) => draw(e.target.value);
+  $("#csv").onclick = () => {
+    const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["Tarikh", "Nama", "Email", "Jenis", "Topik", "Markah", "Jumlah", "Peratus"].join(",")].concat(
+      res.map((r) => [new Date(r.at).toISOString(), r.name, r.email, r.type, (r.topics || []).map((t) => topicById[t]?.title || t).join("; "), r.score, r.total, pct(r.score, r.total)].map(q).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" }));
+    a.download = `DNPN4222-keputusan-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  };
+}
+
+// ---------- boot ----------
+if (cloudOn) initCloud().catch((e) => { app.innerHTML = `<div class="narrow card">Gagal sambung ke Firebase: ${esc(e.message)}</div>`; });
+else route();
