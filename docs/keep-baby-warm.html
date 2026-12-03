@@ -1,0 +1,438 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Keep Baby Warm</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a friendly ward game for Diploma nursing students
+   IDEA a top-down labour room where every heat-loss source is a thing you can walk to and fix
+   PICTURE the room itself, with live draughts, fan, radiant waves and a baby whose colour follows her temperature
+   COLOUR mint ward floor, navy HUD panels, amber for action; one colour per mechanism
+   TYPE Nunito 900 + Nunito
+   LAYOUT laptop: task left, room centre, baby monitor right; phone: bar, task+monitor strip, room fills the rest */
+:root{color-scheme:light;--navy:#13294b;--navy2:#1f3c69;--ink:#13294b;--amber:#ffb800;--mint:#a8d8cf;--wall:#d6ece8;--t1:#eef7f5;--t2:#e1efec;
+--evap:#1c8fd6;--cond:#e2702a;--conv:#14a37f;--rad:#d6336c;--all:#7a5cd6;--good:#1aa37a;--warn:#f0a400;--bad:#d64545}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--mint);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+#app{height:100%;display:grid;grid-template-columns:290px minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top top" "left stage right";gap:12px;padding:12px max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.top{grid-area:top;display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;padding-top:env(safe-area-inset-top,0px)}
+.panel{background:var(--navy);color:#fff;border-radius:14px;box-shadow:0 3px 0 #0b1a33;padding:12px 14px}
+.who{display:flex;gap:10px;align-items:center;min-width:220px}
+.who svg{width:42px;height:42px;flex:none}
+.who b{display:block;font-weight:900;font-size:17px;line-height:1.1}
+.who small{font-size:13px;opacity:.85}
+.bar{height:6px;background:#ffffff2a;border-radius:4px;margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .4s}
+.stars{display:flex;align-items:center;gap:6px;font-weight:900;color:var(--amber);font-size:18px}
+.btns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.btns button{background:#fff;color:var(--navy);border:2px solid var(--navy);border-radius:12px;padding:8px 14px;font-weight:800;font-size:14px;box-shadow:0 3px 0 var(--navy)}
+.btns button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--navy)}
+.left{grid-area:left;display:flex;flex-direction:column;gap:12px}
+.right{grid-area:right;display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:13px;opacity:.8}
+.task h2{margin:2px 0 6px;font-size:20px;line-height:1.15;font-weight:900}
+.task p{margin:0;font-size:14px;opacity:.92}
+.hz{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.hz li{display:flex;gap:8px;align-items:flex-start;line-height:1.25}
+.hz li i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:4px;background:var(--c)}
+.hz li em{font-style:normal;opacity:.7;font-size:12.5px;display:block}
+.hz li.off{opacity:.45;text-decoration:line-through}
+.mon .vit{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin-top:8px}
+.vit div{background:var(--navy2);border-radius:9px;padding:6px 4px;text-align:center}
+.vit small{display:block;font-size:12px;opacity:.8}
+.vit b{font-size:18px;font-weight:900;white-space:nowrap}
+#tval{font-size:22px}
+.therm{position:relative;height:12px;border-radius:6px;margin:12px 0 4px;background:linear-gradient(90deg,#4f6fd8 0 37.5%,#f0a400 37.5% 50%,#1aa37a 50% 87.5%,#d64545 87.5%)}
+.therm b{position:absolute;top:-5px;width:4px;height:22px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--navy);transition:left .3s}
+.tscale{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+#tstat{margin:6px 0 0;font-weight:800;font-size:14px}
+.stage{grid-area:stage;position:relative;overflow:hidden;border-radius:18px;background:var(--mint);touch-action:none}
+#world{position:absolute;left:0;top:0;width:720px;height:900px;transform-origin:0 0}
+.wall{position:absolute;left:0;top:0;width:720px;height:122px;background:linear-gradient(#e6f4f1,var(--wall));border-bottom:8px solid #8fbdb6}
+.floor{position:absolute;left:0;top:130px;width:720px;height:770px;background:repeating-conic-gradient(var(--t1) 0 25%,var(--t2) 0 50%) 0 0/80px 80px}
+.sign{position:absolute;left:300px;top:36px;background:#1aa37a;color:#fff;font-weight:900;font-size:19px;padding:6px 12px;border-radius:8px;white-space:nowrap}
+.obj{position:absolute;cursor:pointer;transition:left 1.2s ease-in-out,top 1.2s ease-in-out}
+.obj svg{width:100%;height:100%;display:block;overflow:visible}
+.tag{position:absolute;left:50%;top:-32px;transform:translateX(-50%);white-space:nowrap;background:#fff;border:2px solid #9bb3c4;border-radius:14px;padding:1px 12px;font-weight:800;font-size:19px;color:var(--navy);pointer-events:none}
+.tag.b{top:auto;bottom:-34px}
+.fx{position:absolute;pointer-events:none}
+.fx path{fill:none;stroke-linecap:round;stroke-dasharray:14 12;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-26}}
+.blades{transform-box:fill-box;transform-origin:center;animation:spin .35s linear infinite}
+.off .blades{animation:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.closed .open-only,.warm .cold-only,#o-window:not(.closed) .closed-only,#o-scale:not(.warm) .warm-only{display:none}
+#ring{position:absolute;border:4px dashed var(--amber);border-radius:20px;pointer-events:none;animation:pulse 1.2s ease-in-out infinite;transition:all .4s}
+@keyframes pulse{50%{opacity:.35}}
+#nurse,#baby{position:absolute;pointer-events:none}
+#nurse{width:64px;height:96px}
+#nurse .nm{position:absolute;left:50%;top:-28px;transform:translateX(-50%);background:var(--navy);color:var(--amber);font-weight:900;font-size:17px;padding:0 10px;border-radius:10px;white-space:nowrap}
+#baby{width:90px;height:60px;transition:left 1.1s ease-in-out,top 1.1s ease-in-out}
+#baby:not(.wet) .drops,#baby:not(.capped) .cap,#baby:not(.wrapped) .wrap{display:none}
+.toast{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:min(92%,460px);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14.5px;box-shadow:0 4px 0 #0b1a33;text-align:center;z-index:5}
+#act{position:absolute;right:14px;bottom:14px;width:104px;height:104px;border-radius:50%;border:4px solid #e3a000;background:radial-gradient(circle at 40% 35%,#ffd65a,var(--amber));color:var(--navy);font-weight:900;font-size:15px;box-shadow:0 5px 0 #b37f00;z-index:4}
+#act:disabled{filter:grayscale(.7);opacity:.75;cursor:default}
+#act:not(:disabled){animation:pop 1.4s ease-in-out infinite}
+@keyframes pop{50%{transform:scale(1.06)}}
+.hint{position:absolute;left:14px;bottom:14px;background:#ffffffd9;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;max-width:56%;z-index:4}
+.overlay{position:fixed;inset:0;background:#0b1a33b3;display:grid;place-items:center;padding:16px;z-index:20}
+.card{position:relative;background:#fff;color:var(--ink);border-radius:18px;max-width:600px;width:100%;max-height:calc(100% - 8px);overflow:auto;padding:22px clamp(16px,4vw,28px);box-shadow:0 8px 0 #0b1a33}
+.card h1{font-size:clamp(30px,6vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:900}
+.card h2{font-size:24px;line-height:1.15;margin:2px 0 10px;font-weight:900}
+.card h3{font-size:18px;margin:16px 0 8px;font-weight:800;line-height:1.3}
+.card p{margin:0 0 10px}
+.x{position:absolute;right:10px;top:10px;width:40px;height:40px;border-radius:50%;border:0;background:#eef2f6;font-size:22px;font-weight:900;color:var(--navy)}
+.step{font-size:14px;font-weight:800;color:#5b6f86;margin:0}
+.box{background:#f1f7f6;border-left:5px solid var(--conv);border-radius:10px;padding:10px 12px;margin:8px 0}
+.box.a{border-color:var(--amber);background:#fff7e0}
+.box b{display:block;font-size:13px;color:#5b6f86}
+.box p{margin:2px 0 0}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:#fff;border:2px solid #c9d5e1;border-radius:12px;padding:11px 14px;font-weight:700;font-size:15.5px;color:var(--ink)}
+.opt:hover:not(:disabled){border-color:var(--navy)}
+.opt.ok{border-color:var(--good);background:#e5f7f0}
+.opt.no{border-color:var(--bad);background:#fdeaea;opacity:.8}
+.fb{margin-top:12px;border-radius:12px;padding:12px 14px}
+.fb.good{background:#e5f7f0}
+.fb.bad{background:#fdeaea}
+.pill{display:inline-block;background:var(--c);color:#fff;font-weight:900;font-size:13px;padding:2px 10px;border-radius:10px;margin-right:6px}
+.primary{background:var(--amber);border:0;border-radius:12px;padding:12px 20px;font-weight:900;font-size:16px;color:var(--navy);box-shadow:0 4px 0 #b37f00;margin-top:8px}
+input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border:2px solid #c9d5e1;border-radius:10px;width:100%;max-width:320px}
+.mechs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.mech{border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--c) 10%,#fff);border:2px solid color-mix(in srgb,var(--c) 45%,#fff)}
+.mech b{color:var(--c);font-size:17px;font-weight:900}
+.mech p{font-size:14px;margin:4px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #dde5ec}
+th{background:#f1f5f9}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:8px;margin:12px 0}
+.res div{background:#f1f7f6;border-radius:12px;padding:10px;text-align:center}
+.res b{display:block;font-size:24px;font-weight:900}
+.res small{font-size:13px;color:#5b6f86}
+ol,ul{padding-left:22px;margin:6px 0 10px}
+li{margin:2px 0}
+.ref{font-size:13px;color:#5b6f86}
+@media(max-width:899px){
+#app{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top top" "left right" "stage stage";gap:8px;padding:8px max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.panel{padding:9px 11px}
+.hzp,.tscale{display:none}
+.task h2{font-size:16px}
+.task p{font-size:13px}
+.vit b{font-size:15px}
+#tval{font-size:17px}
+.therm{margin:8px 0 2px}
+.who{min-width:0;flex:1}
+.btns{margin-left:0;width:100%}
+.btns button{flex:1;padding:6px 4px;font-size:13px}
+#act{width:84px;height:84px;font-size:13px}
+}
+@media(max-width:520px){.mechs{grid-template-columns:minmax(0,1fr)}.mon .lbl{display:none}#tstat{font-size:12.5px}.vit{grid-template-columns:1fr 1fr 1fr}.vit small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.fx path,.blades,#ring,#act{animation:none!important}}
+</style>
+
+<div id="app">
+  <div class="top">
+    <div class="panel who">
+      <svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="21" fill="#fff"/><circle cx="21" cy="24" r="12" fill="#f3c9a4"/><path d="M9 20 Q21 4 33 20 Z" fill="#fff" stroke="#14a37f" stroke-width="3"/><circle cx="17" cy="25" r="1.6" fill="#13294b"/><circle cx="25" cy="25" r="1.6" fill="#13294b"/><path d="M17 30 Q21 33 25 30" stroke="#13294b" stroke-width="1.6" fill="none"/></svg>
+      <div style="flex:1"><b id="pname">Student nurse</b><small id="ptasks">Tasks 0/8</small><div class="bar"><i id="pbar"></i></div></div>
+    </div>
+    <div class="panel stars" title="Stars: correct on first try">&#9733; <span id="pstars">0</span></div>
+    <div class="btns">
+      <button id="bGuide">Guide</button><button id="bProg">Progress</button><button id="bAudio">Sound: On</button><button id="bRestart">Restart</button>
+    </div>
+  </div>
+
+  <div class="left">
+    <div class="panel task"><div class="lbl">Current task</div><h2 id="ttitle">Read the briefing</h2><p id="thint">Press Start to enter Labour Room 2.</p></div>
+    <div class="panel hzp"><div class="lbl">Heat-loss sources in this room</div><ul class="hz" id="hz"></ul></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div id="world">
+      <div class="wall"></div><div class="floor"></div>
+      <div class="sign">LABOUR ROOM 2</div>
+      <svg class="fx" id="fxBreeze" style="left:40px;top:96px;width:300px;height:200px" viewBox="0 0 300 200"><path d="M40 10 C70 50 20 80 60 120" stroke="#5fb8e8" stroke-width="5"/><path d="M120 10 C150 50 100 90 140 140" stroke="#5fb8e8" stroke-width="5"/><path d="M200 10 C230 50 180 90 220 130" stroke="#5fb8e8" stroke-width="5"/></svg>
+      <svg class="fx" id="fxFan" style="left:220px;top:150px;width:120px;height:110px" viewBox="0 0 120 110"><path d="M115 20 C80 10 60 40 10 30" stroke="#14a37f" stroke-width="5"/><path d="M115 55 C80 45 60 75 10 60" stroke="#14a37f" stroke-width="5"/><path d="M115 90 C80 80 60 105 15 90" stroke="#14a37f" stroke-width="5"/></svg>
+      <svg class="fx" id="fxRad" style="left:70px;top:104px;width:160px;height:50px" viewBox="0 0 160 50"><path d="M20 45 q10 -10 0 -20 q-10 -10 0 -20" stroke="#d6336c" stroke-width="4"/><path d="M80 45 q10 -10 0 -20 q-10 -10 0 -20" stroke="#d6336c" stroke-width="4"/><path d="M140 45 q10 -10 0 -20 q-10 -10 0 -20" stroke="#d6336c" stroke-width="4"/></svg>
+
+      <div class="obj" id="o-window" data-id="window" style="left:40px;top:12px;width:250px;height:96px">
+        <svg viewBox="0 0 250 96"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173257"/><stop offset="1" stop-color="#3f6d9e"/></linearGradient><pattern id="rain" width="14" height="18" patternUnits="userSpaceOnUse"><path d="M10 2 L6 12" stroke="#9cc8ec" stroke-width="1.6"/></pattern></defs>
+          <rect width="250" height="96" rx="8" fill="#fff" stroke="#b9cad6" stroke-width="3"/><rect x="9" y="9" width="232" height="78" fill="url(#sky)"/><rect x="9" y="9" width="232" height="78" fill="url(#rain)"/>
+          <g class="open-only"><rect x="9" y="9" width="112" height="78" fill="none" stroke="#fff" stroke-width="6"/><path d="M129 9 L160 0 L160 96 L129 87 Z" fill="#cfe6f5" fill-opacity=".7" stroke="#fff" stroke-width="5"/></g>
+          <g class="closed-only"><rect x="122" y="9" width="6" height="78" fill="#fff"/><path d="M9 9 h70 q-10 40 6 78 h-76 z" fill="#e88aa5"/><path d="M241 9 h-70 q10 40 -6 78 h76 z" fill="#e88aa5"/><path d="M30 12v72M55 12v72M220 12v72M195 12v72" stroke="#c96583" stroke-width="3"/></g>
+        </svg><span class="tag b">Window</span>
+      </div>
+
+      <div class="obj" id="o-ac" data-id="ac" style="left:500px;top:20px;width:190px;height:56px">
+        <svg viewBox="0 0 210 62"><rect width="210" height="62" rx="12" fill="#fff" stroke="#b9cad6" stroke-width="3"/><path d="M16 44h178M16 51h178" stroke="#c7d3dc" stroke-width="3"/><rect x="138" y="10" width="56" height="24" rx="5" fill="#13294b"/><text id="acText" x="166" y="28" text-anchor="middle" fill="#7ff0c9" font-size="17" font-weight="900" font-family="Nunito">20°C</text><circle cx="20" cy="20" r="5" fill="#26c281"/></svg>
+        <span class="tag b">Air-con panel</span>
+      </div>
+
+      <div class="obj" id="o-sink" data-id="sink" style="left:560px;top:128px;width:140px;height:90px">
+        <svg viewBox="0 0 140 90"><rect x="0" y="0" width="140" height="90" rx="10" fill="#fff" stroke="#b9cad6" stroke-width="3"/><ellipse cx="70" cy="52" rx="48" ry="26" fill="#bfe3f5" stroke="#8fc3de" stroke-width="3"/><rect x="64" y="6" width="12" height="30" rx="4" fill="#90a4b4"/><rect x="50" y="6" width="40" height="9" rx="4" fill="#90a4b4"/><rect x="10" y="10" width="20" height="26" rx="5" fill="#ffc77a"/><rect x="14" y="5" width="12" height="7" rx="2" fill="#e09a3c"/></svg>
+        <span class="tag b">Sink &amp; basin</span>
+      </div>
+
+      <div class="obj" id="o-fan" data-id="fan" style="left:330px;top:140px;width:80px;height:140px">
+        <svg viewBox="0 0 80 140"><ellipse cx="40" cy="132" rx="26" ry="7" fill="#8aa0b3"/><rect x="37" y="60" width="6" height="72" fill="#8aa0b3"/><circle cx="40" cy="40" r="34" fill="#fff" stroke="#9db3c5" stroke-width="3"/><g class="blades"><ellipse cx="40" cy="22" rx="8" ry="17" fill="#3c9be0"/><ellipse cx="40" cy="22" rx="8" ry="17" fill="#3c9be0" transform="rotate(120 40 40)"/><ellipse cx="40" cy="22" rx="8" ry="17" fill="#3c9be0" transform="rotate(240 40 40)"/></g><circle cx="40" cy="40" r="6" fill="#13294b"/></svg>
+        <span class="tag b">Fan</span>
+      </div>
+
+      <div class="obj" id="o-cot" data-id="cot" style="left:60px;top:150px;width:170px;height:110px">
+        <svg viewBox="0 0 170 110"><rect x="10" y="12" width="154" height="98" rx="24" fill="#0b1a3322"/><rect x="4" y="4" width="160" height="100" rx="24" fill="#dff1fb" stroke="#8fbfda" stroke-width="4"/><rect x="16" y="15" width="136" height="78" rx="15" fill="#fff"/><rect x="128" y="42" width="30" height="22" rx="4" fill="#ffe08a" stroke="#e0b44a" stroke-width="2"/></svg>
+        <span class="tag b">Baby cot</span>
+      </div>
+
+      <div class="obj" id="o-scale" data-id="scale" style="left:40px;top:410px;width:150px;height:96px">
+        <svg viewBox="0 0 150 96"><rect width="150" height="96" rx="10" fill="#c9a77d" stroke="#a58560" stroke-width="3"/><rect x="12" y="10" width="126" height="76" rx="10" fill="#e8edf1" stroke="#a8b6c2" stroke-width="3"/><rect x="22" y="18" width="106" height="44" rx="18" fill="#c3ced8" stroke="#94a5b4" stroke-width="3"/><g class="cold-only" stroke="#4fa8e0" stroke-width="2.5"><path d="M45 30v14M38 37h14M95 26v12M89 32h12"/></g><g class="warm-only"><rect x="24" y="20" width="102" height="40" rx="16" fill="#ffb3c1"/><path d="M30 30h90M30 40h90M30 50h90" stroke="#fff" stroke-width="3"/></g><rect x="50" y="66" width="50" height="16" rx="4" fill="#13294b"/><text id="scaleText" x="75" y="79" text-anchor="middle" fill="#7ff0c9" font-size="13" font-weight="900" font-family="Nunito">0.00 kg</text></svg>
+        <span class="tag b">Weighing scale</span>
+      </div>
+
+      <div class="obj" id="o-linen" data-id="linen" style="left:40px;top:650px;width:140px;height:110px">
+        <svg viewBox="0 0 140 110"><rect width="140" height="110" rx="10" fill="#7d97b0" stroke="#5c7690" stroke-width="3"/><rect x="10" y="10" width="120" height="90" rx="8" fill="#e9eff4"/><rect x="18" y="18" width="48" height="20" rx="4" fill="#ffd36e"/><rect x="18" y="40" width="48" height="20" rx="4" fill="#ff9fb4"/><rect x="18" y="62" width="48" height="20" rx="4" fill="#9fd4ff"/><rect x="74" y="18" width="48" height="20" rx="4" fill="#fff" stroke="#c9d5e1" stroke-width="2"/><rect x="74" y="40" width="48" height="20" rx="4" fill="#fff" stroke="#c9d5e1" stroke-width="2"/><path d="M78 86 a20 18 0 0 1 40 0 z" fill="#4f9fe0"/><path d="M80 80h36" stroke="#fff" stroke-width="3"/></svg>
+        <span class="tag b">Linen trolley</span>
+      </div>
+
+      <div class="obj" id="o-mother" data-id="mother" style="left:430px;top:660px;width:260px;height:210px">
+        <svg viewBox="0 0 260 210"><rect x="6" y="10" width="254" height="200" rx="14" fill="#0b1a3322"/><rect x="0" y="0" width="250" height="34" rx="10" fill="#1f4f8a"/><rect x="8" y="26" width="234" height="176" rx="12" fill="#fff" stroke="#b9cad6" stroke-width="3"/><rect x="70" y="36" width="110" height="40" rx="18" fill="#eef4f9" stroke="#c9d5e1" stroke-width="2"/><circle cx="125" cy="58" r="21" fill="#e8b48e"/><path d="M103 56 a22 22 0 0 1 44 0 q-6 -10 -22 -11 q-16 1 -22 11z" fill="#3b2a22"/><circle cx="118" cy="62" r="2" fill="#13294b"/><circle cx="132" cy="62" r="2" fill="#13294b"/><path d="M119 69 q6 4 12 0" stroke="#13294b" stroke-width="2" fill="none"/><rect x="20" y="86" width="210" height="110" rx="12" fill="#bfe3c1" stroke="#8cc792" stroke-width="3"/><path d="M20 104h210" stroke="#fff" stroke-width="5"/></svg>
+        <span class="tag b">Puan Aisyah (mother)</span>
+      </div>
+
+      <div id="ring"></div>
+
+      <div id="baby" class="wet">
+        <svg viewBox="0 0 90 60"><ellipse cx="56" cy="31" rx="27" ry="17" fill="var(--skin,#f5c3a5)"/><ellipse cx="50" cy="14" rx="6" ry="9" fill="var(--skin,#f5c3a5)" transform="rotate(-50 50 14)"/><ellipse cx="50" cy="48" rx="6" ry="9" fill="var(--skin,#f5c3a5)" transform="rotate(50 50 48)"/><ellipse cx="82" cy="22" rx="8" ry="5" fill="var(--skin,#f5c3a5)"/><ellipse cx="82" cy="40" rx="8" ry="5" fill="var(--skin,#f5c3a5)"/><circle cx="24" cy="31" r="18" fill="var(--skin,#f5c3a5)"/><path d="M16 26 q3 3 6 0M16 36 q3 -3 6 0" stroke="#13294b" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M30 28 q3 3 0 6" stroke="#13294b" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <g class="wrap"><path d="M38 12 Q90 4 88 31 Q90 58 38 50 Q30 31 38 12z" fill="#ffd36e" stroke="#e0b44a" stroke-width="2.5"/><path d="M50 12 L52 50M66 9 L68 53" stroke="#fff" stroke-width="3"/></g>
+          <g class="cap"><path d="M24 13 A18 18 0 0 0 24 49 Q12 44 10 31 Q12 18 24 13z" fill="#4f9fe0"/><path d="M13 22 Q17 31 13 40" stroke="#fff" stroke-width="3" fill="none"/></g>
+          <g class="drops" fill="#4fb6f0"><circle cx="48" cy="22" r="3.5"/><circle cx="62" cy="38" r="3"/><circle cx="70" cy="24" r="3"/><circle cx="18" cy="18" r="3"/><circle cx="30" cy="44" r="3"/><circle cx="56" cy="31" r="2.5"/></g></svg>
+      </div>
+
+      <div id="nurse"><span class="nm" id="nname">You</span>
+        <svg viewBox="0 0 64 96"><ellipse cx="32" cy="92" rx="18" ry="4" fill="#0b1a3333"/><rect x="21" y="70" width="8" height="20" rx="3" fill="#13294b"/><rect x="35" y="70" width="8" height="20" rx="3" fill="#13294b"/><path d="M14 44 Q32 34 50 44 L52 74 Q32 80 12 74 Z" fill="#fff" stroke="#13294b" stroke-width="2.5"/><rect x="13" y="60" width="38" height="5" fill="#14a37f"/><circle cx="32" cy="26" r="14" fill="#f3c9a4" stroke="#13294b" stroke-width="2"/><path d="M18 22 Q32 6 46 22 L44 18 Q32 10 20 18Z" fill="#fff" stroke="#13294b" stroke-width="2"/><rect x="20" y="15" width="24" height="5" rx="2" fill="#14a37f"/><circle cx="27" cy="28" r="1.8" fill="#13294b"/><circle cx="37" cy="28" r="1.8" fill="#13294b"/><path d="M27 33 q5 3 10 0" stroke="#13294b" stroke-width="1.8" fill="none"/></svg>
+      </div>
+    </div>
+    <div class="hint" id="hint">Tap the floor to walk, or tap an object to go to it. Keyboard: arrows/WASD + E.</div>
+    <button id="act" disabled>INTERACT</button>
+  </div>
+
+  <div class="right">
+    <div class="panel mon">
+      <div class="lbl">Baby Aisyah · term girl · in <span id="bloc">cot</span></div>
+      <div class="vit"><div><small>Axillary temp</small><b id="tval">36.8°C</b></div><div><small>HR</small><b id="hr">142</b></div><div><small>RR</small><b id="rr">46</b></div></div>
+      <div class="therm"><b id="tmark"></b></div>
+      <div class="tscale"><span>34</span><span>35</span><span>36</span><span>36.5</span><span>37.5</span><span>38</span></div>
+      <p id="tstat">Normal</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="modal" hidden><div class="card" role="dialog" aria-modal="true"><button class="x" id="mx" aria-label="Close">&times;</button><div id="mbody"></div></div></div>
+
+<script>
+{
+const $=q=>document.querySelector(q);
+const MECH={Conduction:'var(--cond)',Convection:'var(--conv)',Radiation:'var(--rad)',Evaporation:'var(--evap)','All routes':'var(--all)'};
+const pill=m=>`<span class="pill" style="--c:${MECH[m]}">${m}</span>`;
+const OBJ={
+  sink:{name:'Sink & basin',spot:[630,250]},
+  window:{name:'Window',spot:[300,150]},
+  ac:{name:'Air-con panel',spot:[560,150]},
+  fan:{name:'Fan',spot:[450,230]},
+  cot:{name:'Baby cot',spot:[150,350]},
+  scale:{name:'Weighing scale',spot:[115,550]},
+  linen:{name:'Linen trolley',spot:[235,705]},
+  mother:{name:'Puan Aisyah',spot:[380,770]}
+};
+const COT_NEAR={x:60,y:150,spot:[150,350]},COT_FAR={x:440,y:430,spot:[525,610]};
+const generic='Ask yourself: is heat going into a surface the baby touches, into moving air, to a cooler object nearby, or with water drying on the skin?';
+const T=[
+ {o:'sink',title:'Wash and warm your hands',hint:'Go to the sink before you touch the baby.',sit:'You are about to handle a wet newborn. Your hands are cold from the air-conditioned room.',act:'Perform hand hygiene, then rub your hands together until they are warm.',q:'If you touch the baby with cold hands, heat is lost mainly by:',opts:['Conduction','Convection','Radiation','Evaporation'],ans:0,m:'Conduction',why:'Conduction is heat transfer through direct contact with a cooler surface. Cold hands, stethoscopes, scales and mattresses all draw heat from the skin.',nudge:'The heat leaves through the skin that touches your hand.',fx:s=>{s.hands=true},done:'Hands clean and warm.'},
+ {o:'cot',title:'Dry the baby immediately',hint:'The baby is still wet in the cot.',sit:'Baby Aisyah is covered in amniotic fluid and her hair is wet.',act:'Dry the whole body and head with a pre-warmed towel. Remove the wet towel and replace it with a dry, warm one.',q:'Amniotic fluid drying on the skin removes heat by:',opts:['Conduction','Radiation','Convection','Evaporation'],ans:3,m:'Evaporation',why:'Evaporation: water turning into vapour takes heat with it. It causes the biggest heat loss in the first minutes after birth, so drying (including the head) comes first. WHO also advises delaying the first bath until at least 24 hours of age.',nudge:'Think about what happens to the fluid on her skin.',fx:s=>{s.wet=false},done:'Baby is dry. Wet towel removed.'},
+ {o:'window',title:'Close the window',hint:'Cold night air is blowing across the cot.',sit:'Cold, rainy night air is blowing through the open window and across the cot.',act:'Close the window and draw the curtain.',q:'Heat carried away by moving cool air is called:',opts:['Radiation','Convection','Conduction','Evaporation'],ans:1,m:'Convection',why:'Convection: air currents flow over the skin and carry heat away. Sources include open windows and doors, fans, air-con vents and even people walking quickly past the cot.',nudge:'Focus on the moving air.',fx:s=>{s.window=false},done:'Window closed, curtain drawn.'},
+ {o:'fan',title:'Switch off the fan, adjust the air-con',hint:'The fan is blowing towards the baby. Air-con is at 20°C.',sit:'The standing fan blows towards the baby and the air-con is set to 20°C.',act:'Switch off the fan and set the room temperature to 26°C.',q:'WHO recommends keeping the room where a baby is born at:',opts:['18–20°C','22–24°C','25–28°C','30–32°C'],ans:2,m:'Convection',why:'In the WHO warm chain, the delivery room should be 25–28°C and free from draughts. A cool, breezy room increases convective (and radiant) loss even when the baby is dry.',nudge:'It is warmer than a comfortable office.',fx:s=>{s.fan=false},done:'Fan off. Room set to 26°C.'},
+ {o:'linen',title:'Put a cap on the baby',hint:'Get a warm cap from the linen trolley.',sit:'Baby Aisyah is dry, but her head is uncovered.',act:'Take a dry, warm cap from the linen trolley and put it on her.',q:'Why is covering the head so important in newborns?',opts:['The head is a large part of the body surface area, so much heat is lost from it','A cap stops the fontanelles from closing too early','A cap prevents neonatal jaundice','A cap helps the baby sleep longer'],ans:0,m:'All routes',why:'A newborn’s head is proportionally large. Add a high surface area to body mass ratio, thin skin, little subcutaneous fat and an inability to shiver, and the baby loses heat quickly through all four routes.',nudge:'Think about body proportions.',fx:s=>{s.capped=true},done:'Cap on.'},
+ {o:'mother',title:'Start skin-to-skin contact',hint:'Take the baby to her mother.',sit:'Puan Aisyah is ready to hold her baby.',act:'Place the baby prone on the mother’s bare chest, cover both with a warm blanket, keep the cap on and support early breastfeeding.',q:'Skin-to-skin contact warms the baby mainly through:',opts:['Evaporation','Radiation','Conduction','Convection'],ans:2,m:'Conduction',why:'Conduction works both ways: the mother’s warm skin passes heat directly to the baby. WHO recommends uninterrupted skin-to-skin contact for at least the first hour, with weighing and bathing postponed.',nudge:'Mother and baby are in direct contact.',fx:s=>{s.babyAt='mother'},done:'Skin-to-skin started. Breastfeeding initiated.'},
+ {o:'cot',title:'Move the cot away from the window',hint:'The empty cot is still against the cold outside wall.',sit:'The baby will sleep in this cot later, but it is still against the cold window and outside wall.',act:'Push the cot to the warm inner side of the room, beside the mother’s bed.',q:'The baby would not touch the window, yet still lose heat to it. Which mechanism?',opts:['Radiation','Conduction','Evaporation','Convection'],ans:0,m:'Radiation',why:'Radiation: heat passes as infrared energy to cooler solid objects nearby, without contact. Keep cots and incubators away from windows and outside walls; radiant warmers and double-walled incubators reduce this loss.',nudge:'No contact and no moving air are needed.',fx:s=>{s.cotFar=true},done:'Cot moved beside the mother (rooming-in).'},
+ {o:'scale',title:'Weigh on a warmed scale',hint:'After the first hour, weigh the baby.',sit:'One hour of skin-to-skin has passed. The metal scale tray is cold.',act:'Cover the tray with a pre-warmed towel, zero the scale and weigh quickly. Then dress and wrap the baby and place her in the cot beside her mother.',q:'Which action prevents heat loss by the SAME mechanism as covering a cold scale?',opts:['Warming the stethoscope before auscultation','Closing the labour room door','Drying the baby’s hair','Moving the cot away from the window'],ans:0,m:'Conduction',why:'Both are conduction: the skin touches a cold surface. Closing the door prevents convection, drying prevents evaporation and moving the cot prevents radiation.',nudge:'Which option involves the baby touching something?',fx:null,done:''}
+];
+const HZ=[
+ {l:'Wet skin (amniotic fluid)',m:'Evaporation',on:s=>s.wet},
+ {l:'Cold hands not yet warmed',m:'Conduction',on:s=>!s.hands},
+ {l:'Open window draught',m:'Convection',on:s=>s.window},
+ {l:'Fan on, air-con at 20°C',m:'Convection',on:s=>s.fan},
+ {l:'Cot against cold window wall',m:'Radiation',on:s=>!s.cotFar},
+ {l:'Head uncovered',m:'All routes',on:s=>!s.capped},
+ {l:'Cold metal scale tray',m:'Conduction',on:s=>!s.scaleWarm}
+];
+const fresh=()=>({started:false,ended:false,name:'',cur:0,stars:0,tries:0,firstTry:[],hands:false,wet:true,window:true,fan:true,cotFar:false,capped:false,scaleWarm:false,wrapped:false,babyAt:'cot',temp:36.8,minTemp:36.8,elapsed:0,nx:330,ny:610,final:null});
+let s=fresh(),target=null,pending=null,keys={},modalOpen=false,sound=true,actx=null,busy=false,toastT=null;
+
+function beep(f,d=.12,type='sine',v=.08){if(!sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(actx.destination);const t=actx.currentTime;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d)}catch(e){}}
+const good=()=>{beep(660);setTimeout(()=>beep(880),110)},bad=()=>beep(180,.25,'square',.05);
+
+function toast(msg,ms=2600){let t=$('.toast');if(!t){t=document.createElement('div');t.className='toast';$('#stage').appendChild(t)}t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
+
+function cotPos(){return s.cotFar?COT_FAR:COT_NEAR}
+function babyXY(){if(s.babyAt==='mother')return[560,770];if(s.babyAt==='scale')return[115,450];const c=cotPos();return[c.x+80,c.y+55]}
+function spotOf(id){return id==='cot'?cotPos().spot:OBJ[id].spot}
+function objAtBaby(){return s.babyAt==='mother'?'mother':s.babyAt==='scale'?'scale':'cot'}
+
+function status(t){if(t>=37.6)return['Hyperthermia','var(--bad)'];if(t>=36.5)return['Normal (36.5–37.5°C)','#7ff0c9'];if(t>=36)return['Cold stress / mild hypothermia','#ffc94a'];if(t>=32)return['Moderate hypothermia','#ff8a8a'];return['Severe hypothermia','#ff8a8a']}
+
+function renderWorld(){
+  $('#o-window').classList.toggle('closed',!s.window);$('#fxBreeze').style.display=s.window?'':'none';
+  $('#o-fan').classList.toggle('off',!s.fan);$('#fxFan').style.display=s.fan?'':'none';$('#acText').textContent=s.fan?'20°C':'26°C';
+  const c=cotPos(),cot=$('#o-cot');cot.style.left=c.x+'px';cot.style.top=c.y+'px';
+  $('#fxRad').style.display=(!s.cotFar&&s.babyAt==='cot')?'':'none';
+  $('#o-scale').classList.toggle('warm',s.scaleWarm);
+  const b=$('#baby');b.classList.toggle('wet',s.wet);b.classList.toggle('capped',s.capped);b.classList.toggle('wrapped',s.wrapped);
+  const [bx,by]=babyXY();b.style.left=bx-45+'px';b.style.top=by-30+'px';b.style.zIndex=3000;
+  ['window','ac','sink','fan','cot','scale','linen','mother'].forEach(id=>{const e=$('#o-'+id);e.style.zIndex=Math.round(parseFloat(e.style.top)+parseFloat(e.style.height))});
+  const r=$('#ring');if(s.started&&!s.ended&&T[s.cur]){const e=$('#o-'+T[s.cur].o),pad=12;const L=T[s.cur].o==='cot'?c.x:parseFloat(e.style.left),Tp=T[s.cur].o==='cot'?c.y:parseFloat(e.style.top);r.style.display='';r.style.left=L-pad+'px';r.style.top=Tp-pad+'px';r.style.width=parseFloat(e.style.width)+pad*2+'px';r.style.height=parseFloat(e.style.height)+pad*2+'px';r.style.zIndex=899}else r.style.display='none';
+  renderHud();
+}
+function renderHud(){
+  $('#pname').textContent=s.name||'Student nurse';$('#nname').textContent=s.name||'You';
+  const n=s.ended?8:s.cur;$('#ptasks').textContent=`Tasks ${n}/8`;$('#pbar').style.width=n/8*100+'%';$('#pstars').textContent=s.stars;
+  if(!s.started){$('#ttitle').textContent='Read the briefing';$('#thint').textContent='Press Start to enter Labour Room 2.'}
+  else if(s.ended||s.cur>=8){$('#ttitle').textContent='All tasks completed';$('#thint').textContent='Press Progress for your summary, or Restart to play again.'}
+  else{$('#ttitle').textContent=`${s.cur+1}. ${T[s.cur].title}`;$('#thint').textContent=T[s.cur].hint}
+  $('#hz').innerHTML=HZ.map(h=>`<li class="${h.on(s)?'':'off'}" style="--c:${MECH[h.m]}"><i></i><span>${h.l}<em>${h.m}</em></span></li>`).join('');
+  $('#bloc').textContent=s.babyAt==='mother'?'mother’s arms':s.babyAt==='scale'?'scale':'cot';
+}
+let lastT=null;
+function renderTemp(){
+  const t=s.temp,txt=t.toFixed(1);if(txt===lastT)return;lastT=txt;
+  $('#tval').textContent=txt+'°C';const [st,col]=status(t);$('#tstat').textContent=st;$('#tstat').style.color=col;$('#tval').style.color=col;
+  $('#tmark').style.left=`calc(${Math.max(0,Math.min(1,(t-34)/4))*100}% - 2px)`;
+  const f=Math.max(0,Math.min(1,(36.7-t)/1.5));$('#baby').style.setProperty('--skin',`color-mix(in srgb,#a99bd1 ${Math.round(f*100)}%,#f5c3a5)`);
+  $('#hr').textContent=t<35.5?118:t<36?128:140+Math.round(Math.random()*4);$('#rr').textContent=t<36?40:44+Math.round(Math.random()*4);
+}
+
+function rate(){
+  let r=0;if(s.wet)r-=.010;if(s.window&&s.babyAt==='cot')r-=.004;if(s.fan&&s.babyAt!=='mother')r-=.004;if(!s.cotFar&&s.babyAt==='cot')r-=.003;if(!s.capped)r-=.0015;
+  if(s.babyAt==='mother')return s.temp<36.9?.02:0;
+  if(r===0||(r>-.002&&!s.wet&&!s.window&&!s.fan))return s.temp<36.8?.005:0;
+  return r;
+}
+
+let prev=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-prev)/1000);prev=now;
+  if(s.started&&!s.ended&&!modalOpen){
+    s.elapsed+=dt;s.temp=Math.max(34.5,Math.min(37.2,s.temp+rate()*dt));s.minTemp=Math.min(s.minTemp,s.temp);
+    let vx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),vy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+    if(vx||vy){target=null;pending=null;const l=Math.hypot(vx,vy);s.nx+=vx/l*300*dt;s.ny+=vy/l*300*dt}
+    else if(target){const dx=target[0]-s.nx,dy=target[1]-s.ny,d=Math.hypot(dx,dy),st=300*dt;if(d<=st){s.nx=target[0];s.ny=target[1];target=null;if(pending){const p=pending;pending=null;interact(p)}}else{s.nx+=dx/d*st;s.ny+=dy/d*st}}
+    s.nx=Math.max(24,Math.min(696,s.nx));s.ny=Math.max(140,Math.min(890,s.ny));
+  }
+  const n=$('#nurse');n.style.left=s.nx-32+'px';n.style.top=s.ny-90+'px';n.style.zIndex=Math.round(s.ny)+1000;
+  const near=nearest();const a=$('#act');a.disabled=!near||!s.started||s.ended||busy;a.title=near?OBJ[near].name:'';
+  renderTemp();requestAnimationFrame(loop);
+}
+function nearest(){let best=null,bd=95;for(const id in OBJ){const [x,y]=spotOf(id),d=Math.hypot(x-s.nx,y-s.ny);if(d<bd){bd=d;best=id}}return best}
+
+function interact(id){
+  if(!s.started||s.ended||busy)return;
+  const t=T[s.cur];
+  if(id===t.o)return openTask(s.cur);
+  if(id==='ac')return toast(s.fan?'Room is 20°C. Too cold for a newborn: WHO advises 25–28°C.':'Room set to 26°C. Good.');
+  if(!s.hands&&(id==='cot'||id==='mother'||id==='scale'))return toast('Stop! Hand hygiene first, and warm your hands before touching the baby.');
+  const doneT=T.findIndex((x,i)=>i<s.cur&&x.o===id);
+  if(doneT>-1&&id!=='cot')return toast(T[doneT].done+' Current task: '+t.title+'.');
+  toast('Not yet. Priority now: '+t.title+'.');
+}
+
+function openModal(html,closable=true){$('#mbody').innerHTML=html;$('#mx').hidden=!closable;$('#modal').hidden=false;modalOpen=true;$('#modal .card').scrollTop=0}
+function closeModal(){$('#modal').hidden=true;modalOpen=false}
+$('#mx').onclick=()=>{closeModal();if(!s.started)start()};
+
+function openTask(i){
+  const t=T[i];s.tries=0;
+  openModal(`<p class="step">Task ${i+1} of 8 · ${OBJ[t.o].name}</p><h2>${t.title}</h2>
+  <div class="box"><b>Situation</b><p>${t.sit}</p></div><div class="box a"><b>Your action</b><p>${t.act}</p></div>
+  <h3>${t.q}</h3><div class="opts">${t.opts.map((o,j)=>`<button class="opt" data-j="${j}">${o}</button>`).join('')}</div><div id="fb"></div>`);
+  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(i,+b.dataset.j,b));
+}
+function answer(i,j,btn){
+  const t=T[i],fb=$('#fb');
+  if(j===t.ans){
+    btn.classList.add('ok');document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+    if(s.tries===0){s.stars++;s.firstTry[i]=true}good();
+    fb.innerHTML=`<div class="fb good"><p>${pill(t.m)}<b>${s.tries===0?'Correct! +1 star':'Correct.'}</b></p><p>${t.why}</p><button class="primary" id="doit">Do it</button></div>`;
+    $('#doit').onclick=()=>{closeModal();complete(i)};renderHud();
+  }else{s.tries++;btn.classList.add('no');btn.disabled=true;bad();fb.innerHTML=`<div class="fb bad"><p><b>Not quite.</b> ${t.nudge} ${s.tries>1?generic:''}</p></div>`}
+}
+function complete(i){
+  const t=T[i];
+  if(t.fx){t.fx(s);s.cur++;$('#hint').hidden=true;renderWorld();toast(t.done);if(i===5)setTimeout(()=>toast('Baby is warming up on her mother’s chest.'),2700);return}
+  busy=true;s.scaleWarm=true;s.babyAt='scale';renderWorld();toast('Scale covered with a warm towel and zeroed.');
+  setTimeout(()=>{$('#scaleText').textContent='3.15 kg';beep(990)},1300);
+  setTimeout(()=>{s.wrapped=true;s.babyAt='cot';s.cur=8;renderWorld();toast('Weight 3.15 kg. Dressed, wrapped and in the cot beside her mother.')},3300);
+  setTimeout(()=>{s.final=+s.temp.toFixed(1);toast(`Axillary temperature: ${s.final.toFixed(1)}°C`);good()},5600);
+  setTimeout(()=>{busy=false;s.ended=true;renderWorld();summary()},7600);
+}
+
+function mechCards(){return[['Conduction','Heat moves to a cooler surface the baby touches.','Warm hands, stethoscope and linen; cover the scale with a warm towel; skin-to-skin.'],['Convection','Moving cool air carries heat away from the skin.','Room 25–28°C; close windows and doors; switch off fans; cap and wrap.'],['Radiation','Heat radiates to cooler solid objects nearby, without contact.','Keep cots away from windows and outside walls; radiant warmer; double-walled incubator.'],['Evaporation','Water on the skin turns to vapour and takes heat with it.','Dry at once, including the head; remove wet linen; delay the first bath to 24 h.']].map(([m,d,p])=>`<div class="mech" style="--c:${MECH[m]}"><b>${m}</b><p>${d}</p><p><i>Prevent:</i> ${p}</p></div>`).join('')}
+
+function guide(){openModal(`<h2>The 4 mechanisms of heat loss</h2><p>Newborns lose heat fast: large surface area for their weight, a large head, thin skin, little subcutaneous fat, and they cannot shiver. They make heat by burning brown fat (non-shivering thermogenesis), which uses oxygen and glucose, so cold stress can lead to hypoglycaemia, hypoxia and metabolic acidosis.</p><div class="mechs">${mechCards()}</div>
+<h3>How to play</h3><ul><li>Tap the floor to walk, or tap an object to walk to it and interact.</li><li>Keyboard: arrow keys or WASD to move, E or Space to interact.</li><li>The dashed amber ring shows your current task. Answer each question; first-try answers earn a star.</li><li>Watch the baby’s temperature: every heat-loss source you leave active cools her down.</li></ul>
+<h3>WHO temperature classification (axillary)</h3><div class="scroll"><table><tr><th>Range</th><th>Classification</th></tr><tr><td>36.5–37.5°C</td><td>Normal</td></tr><tr><td>36.0–36.4°C</td><td>Cold stress (mild hypothermia)</td></tr><tr><td>32.0–35.9°C</td><td>Moderate hypothermia</td></tr><tr><td>Below 32.0°C</td><td>Severe hypothermia</td></tr></table></div>
+<p class="ref">Time in this simulation is compressed: temperature changes much faster than in real life so you can see the effect of each source.</p>`)}
+
+function progress(){
+  if(s.ended)return summary();
+  openModal(`<h2>Progress</h2><p>${s.cur} of 8 tasks done · ${s.stars} stars · lowest temperature ${s.minTemp.toFixed(1)}°C</p><div class="scroll"><table><tr><th>#</th><th>Task</th><th>Mechanism</th><th>Status</th></tr>${T.map((t,i)=>`<tr><td>${i+1}</td><td>${t.title}</td><td>${pill(t.m)}</td><td>${i<s.cur?(s.firstTry[i]?'Done ★':'Done'):i===s.cur?'Now':'—'}</td></tr>`).join('')}</table></div>`)}
+
+function summary(){
+  const mm=Math.floor(s.elapsed/60),ss=String(Math.floor(s.elapsed%60)).padStart(2,'0');const lowSt=status(s.minTemp)[0];
+  const msg=s.minTemp>=36.5?'Excellent. You kept Baby Aisyah in the normal range throughout.':s.minTemp>=36?'Baby Aisyah reached cold stress before all sources were removed. Remember: dry first, then stop draughts quickly.':'Baby Aisyah became hypothermic. Work faster on drying and removing draughts. Each minute counts.';
+  openModal(`<p class="step">Debrief</p><h1>Well done, <span id="sn"></span></h1><p>${msg}</p>
+  <div class="res"><div><b>${s.stars}/8</b><small>stars</small></div><div><b>${(s.final??s.temp).toFixed(1)}°C</b><small>final temperature</small></div><div><b>${s.minTemp.toFixed(1)}°C</b><small>lowest (${lowSt.split(' (')[0].toLowerCase()})</small></div><div><b>${mm}:${ss}</b><small>time</small></div></div>
+  <h3>Summary of the 4 mechanisms</h3><div class="mechs">${mechCards()}</div>
+  <h3>The WHO warm chain (10 steps)</h3><ol><li>Warm delivery room (25–28°C)</li><li>Immediate drying</li><li>Skin-to-skin contact</li><li>Breastfeeding</li><li>Postpone bathing and weighing</li><li>Appropriate clothing and bedding</li><li>Mother and baby together</li><li>Warm transportation</li><li>Warm resuscitation</li><li>Training and awareness raising</li></ol>
+  <h3>Reflect and discuss</h3><ol><li>Which mechanism causes the greatest heat loss in the first minutes after birth, and why?</li><li>List two nursing actions for each mechanism that you could use in a Malaysian postnatal ward.</li><li>Why are preterm and low birth weight babies at even higher risk?</li></ol>
+  <p class="ref">References: World Health Organization. (1997). <i>Thermal protection of the newborn: A practical guide</i> (WHO/RHT/MSM/97.2). WHO. · World Health Organization. (2022). <i>WHO recommendations on maternal and newborn care for a positive postnatal experience</i>. WHO.</p>
+  <button class="primary" id="again">Play again</button>`);
+  $('#sn').textContent=s.name||'nurse';$('#again').onclick=()=>{closeModal();restart(true)};
+}
+
+function intro(){
+  openModal(`<p class="step">Neonatal thermoregulation simulation</p><h1>Keep Baby Warm</h1>
+  <p><b>Labour Room 2, 11.40 pm.</b> Puan Aisyah, 28, has just given birth to a term baby girl (39 weeks, SVD, Apgar 9 and 10). While the midwife cares for the mother, a colleague put the <b>wet</b> baby in an open cot beside the window. It is raining outside, the air-con is at 20°C and a fan is on.</p>
+  <p>Your job: find and stop every source of heat loss, then complete the warm chain.</p>
+  <div class="mechs">${['Conduction','Convection','Radiation','Evaporation'].map(m=>`<div class="mech" style="--c:${MECH[m]}"><b>${m}</b></div>`).join('')}</div>
+  <h3>Learning outcomes</h3><ul><li>Explain the four mechanisms of neonatal heat loss.</li><li>Identify heat-loss sources in a clinical environment.</li><li>Apply nursing actions to prevent hypothermia using the WHO warm chain.</li></ul>
+  <label for="nm"><b>Your name</b></label><br><input type="text" id="nm" maxlength="24" placeholder="e.g. Sharifah" autocomplete="off"><br>
+  <button class="primary" id="go">Start simulation</button>`,false);
+  $('#nm').value=s.name;$('#go').onclick=start;$('#nm').onkeydown=e=>{if(e.key==='Enter')start()};
+}
+function start(){const v=$('#nm');if(v)s.name=v.value.trim().slice(0,24);s.started=true;closeModal();renderWorld();toast('Tip: hand hygiene first. Follow the amber ring.');beep(520)}
+function restart(skipIntro){s=fresh();target=pending=null;busy=false;lastT=null;$('#scaleText').textContent='0.00 kg';$('#hint').hidden=false;renderWorld();if(skipIntro){s.started=true;renderWorld()}else intro()}
+
+function fit(){const st=$('#stage'),W=st.clientWidth,H=st.clientHeight,k=Math.min(W/720,H/900),ox=(W-720*k)/2,oy=(H-900*k)/2;$('#world').style.transform=`translate(${ox}px,${oy}px) scale(${k})`;fit.k=k;fit.ox=ox;fit.oy=oy}
+const ro=new ResizeObserver(fit);ro.observe($('#stage'));
+
+$('#stage').addEventListener('pointerdown',e=>{
+  if(!s.started||s.ended||busy||e.target.closest('#act'))return;
+  const ob=e.target.closest('.obj');const r=$('#stage').getBoundingClientRect();
+  const x=(e.clientX-r.left-fit.ox)/fit.k,y=(e.clientY-r.top-fit.oy)/fit.k;
+  const [bx,by]=babyXY();let id=ob?ob.dataset.id:(Math.abs(x-bx)<50&&Math.abs(y-by)<35?objAtBaby():null);
+  if(id){target=spotOf(id).slice();pending=id;if(Math.hypot(target[0]-s.nx,target[1]-s.ny)<4){target=null;pending=null;interact(id)}}
+  else{target=[x,y];pending=null}
+});
+$('#act').onclick=()=>{const n=nearest();if(n)interact(n)};
+addEventListener('keydown',e=>{if(modalOpen){if(e.key==='Escape'&&!$('#mx').hidden){closeModal()}return}const k=e.key.length===1?e.key.toLowerCase():e.key;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(k==='e'||k===' '||k==='Enter'){const n=nearest();if(n)interact(n);return}keys[k]=true});
+addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
+$('#bGuide').onclick=guide;$('#bProg').onclick=progress;$('#bRestart').onclick=()=>restart(false);
+$('#bAudio').onclick=()=>{sound=!sound;$('#bAudio').textContent='Sound: '+(sound?'On':'Off')};
+
+window.claude?.hot?.snapshot?.(()=>s);
+const boot=d=>{if(d&&typeof d.cur==='number'&&d.started&&!d.ended){s=Object.assign(fresh(),d);renderWorld()}else{renderWorld();intro()}fit();requestAnimationFrame(loop)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</html>

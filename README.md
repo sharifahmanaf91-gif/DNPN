@@ -36,6 +36,9 @@ Untuk tukar teks atau masa, edit `src/data.ts` sahaja, kemudian render semula.
 Laman web bank soalan MCQ & MEQ ikut silibus (Performa DNPN 4222), dihoskan di GitHub Pages:
 **https://sharifahmanaf91-gif.github.io/DNPN/**
 
+Simulasi permainan **Keep Baby Warm** (4 mekanisme kehilangan haba neonat): `docs/keep-baby-warm.html`
+→ **https://sharifahmanaf91-gif.github.io/DNPN/keep-baby-warm.html**
+
 | Fail | Fungsi |
 |---|---|
 | `docs/questions.js` | Bank soalan asas (Unit 1, 3, 5, 7, 8). Setiap soalan ada `topic` (id dari syllabus.js) |
