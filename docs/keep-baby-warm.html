@@ -108,13 +108,30 @@ input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border:2px solid 
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid #dde5ec}
 th{background:#f1f5f9}
-.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:8px;margin:12px 0}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.4em,1fr));gap:8px;margin:12px 0}
 .res div{background:#f1f7f6;border-radius:12px;padding:10px;text-align:center}
 .res b{display:block;font-size:24px;font-weight:900}
 .res small{font-size:13px;color:#5b6f86}
 ol,ul{padding-left:22px;margin:6px 0 10px}
 li{margin:2px 0}
 .ref{font-size:13px;color:#5b6f86}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 8px}
+.mbtn{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;background:color-mix(in srgb,var(--c) 8%,#fff);border:3px solid color-mix(in srgb,var(--c) 55%,#fff);border-radius:14px;padding:10px 12px;color:var(--ink);min-height:64px}
+.mbtn svg{grid-row:span 2;width:44px;height:44px;color:var(--c)}
+.mbtn b{color:var(--c);font-size:17px;font-weight:900;line-height:1.1}
+.mbtn small{font-size:13px;color:#4a5d73;line-height:1.2}
+.mbtn:hover:not(:disabled){border-color:var(--c)}
+.mbtn.ok{background:#e5f7f0;border-color:var(--good)}
+.mbtn.no{background:#fdeaea;border-color:var(--bad)}
+.mbtn:disabled{cursor:default}
+.scard{background:var(--navy);color:#fff;border-radius:16px;padding:18px 20px;font-size:19px;font-weight:800;line-height:1.35;margin-top:8px}
+.ask{counter-reset:q;list-style:none;padding:0;margin:8px 0 12px;display:grid;gap:6px}
+.ask li{counter-increment:q;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#f1f5f9;border-radius:10px;padding:8px 10px;font-size:15px}
+.ask li::before{content:counter(q);flex:none;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-weight:900;display:grid;place-items:center;font-size:14px}
+.ask .pill{margin-left:auto}
+details.help{margin-top:6px}
+details.help summary{cursor:pointer;font-weight:800;color:#4a5d73}
+.cmp td:first-child{white-space:nowrap}
 @media(max-width:899px){
 #app{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top top" "left right" "stage stage";gap:8px;padding:8px max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .panel{padding:9px 11px}
@@ -129,7 +146,7 @@ li{margin:2px 0}
 .btns button{flex:1;padding:6px 4px;font-size:13px}
 #act{width:84px;height:84px;font-size:13px}
 }
-@media(max-width:520px){.mechs{grid-template-columns:minmax(0,1fr)}.mon .lbl{display:none}#tstat{font-size:12.5px}.vit{grid-template-columns:1fr 1fr 1fr}.vit small{font-size:11px}}
+@media(max-width:520px){.mechs{grid-template-columns:minmax(0,1fr)}.mgrid{grid-template-columns:minmax(0,1fr)}.scard{font-size:17px}.mon .lbl{display:none}#tstat{font-size:12.5px}.vit{grid-template-columns:1fr 1fr 1fr}.vit small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.fx path,.blades,#ring,#act{animation:none!important}}
 </style>
 
@@ -267,7 +284,7 @@ const HZ=[
  {l:'Head uncovered',m:'All routes',on:s=>!s.capped},
  {l:'Cold metal scale tray',m:'Conduction',on:s=>!s.scaleWarm}
 ];
-const fresh=()=>({started:false,ended:false,name:'',cur:0,stars:0,tries:0,firstTry:[],hands:false,wet:true,window:true,fan:true,cotFar:false,capped:false,scaleWarm:false,wrapped:false,babyAt:'cot',temp:36.8,minTemp:36.8,elapsed:0,nx:330,ny:610,final:null});
+const fresh=()=>({started:false,ended:false,name:'',cur:0,stars:0,tries:0,firstTry:[],hands:false,wet:true,window:true,fan:true,cotFar:false,capped:false,scaleWarm:false,wrapped:false,babyAt:'cot',temp:36.8,minTemp:36.8,elapsed:0,nx:330,ny:610,final:null,sortScore:null,sortMix:{}});
 let s=fresh(),target=null,pending=null,keys={},modalOpen=false,sound=true,actx=null,busy=false,toastT=null;
 
 function beep(f,d=.12,type='sine',v=.08){if(!sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(actx.destination);const t=actx.currentTime;g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d)}catch(e){}}
@@ -348,7 +365,7 @@ function interact(id){
 
 function openModal(html,closable=true){$('#mbody').innerHTML=html;$('#mx').hidden=!closable;$('#modal').hidden=false;modalOpen=true;$('#modal .card').scrollTop=0}
 function closeModal(){$('#modal').hidden=true;modalOpen=false}
-$('#mx').onclick=()=>{closeModal();if(!s.started)start()};
+$('#mx').onclick=()=>{closeModal();if(!s.started)start();else if(sortAfter==='summary'){sortAfter=null;summary()}};
 
 function openTask(i){
   const t=T[i];s.tries=0;
@@ -373,15 +390,16 @@ function complete(i){
   setTimeout(()=>{$('#scaleText').textContent='3.15 kg';beep(990)},1300);
   setTimeout(()=>{s.wrapped=true;s.babyAt='cot';s.cur=8;renderWorld();toast('Weight 3.15 kg. Dressed, wrapped and in the cot beside her mother.')},3300);
   setTimeout(()=>{s.final=+s.temp.toFixed(1);toast(`Axillary temperature: ${s.final.toFixed(1)}°C`);good()},5600);
-  setTimeout(()=>{busy=false;s.ended=true;renderWorld();summary()},7600);
+  setTimeout(()=>{busy=false;s.ended=true;renderWorld();sortIntro('summary')},7600);
 }
 
 function mechCards(){return[['Conduction','Heat moves to a cooler surface the baby touches.','Warm hands, stethoscope and linen; cover the scale with a warm towel; skin-to-skin.'],['Convection','Moving cool air carries heat away from the skin.','Room 25–28°C; close windows and doors; switch off fans; cap and wrap.'],['Radiation','Heat radiates to cooler solid objects nearby, without contact.','Keep cots away from windows and outside walls; radiant warmer; double-walled incubator.'],['Evaporation','Water on the skin turns to vapour and takes heat with it.','Dry at once, including the head; remove wet linen; delay the first bath to 24 h.']].map(([m,d,p])=>`<div class="mech" style="--c:${MECH[m]}"><b>${m}</b><p>${d}</p><p><i>Prevent:</i> ${p}</p></div>`).join('')}
 
 function guide(){openModal(`<h2>The 4 mechanisms of heat loss</h2><p>Newborns lose heat fast: large surface area for their weight, a large head, thin skin, little subcutaneous fat, and they cannot shiver. They make heat by burning brown fat (non-shivering thermogenesis), which uses oxygen and glucose, so cold stress can lead to hypoglycaemia, hypoxia and metabolic acidosis.</p><div class="mechs">${mechCards()}</div>
+<h3>How to tell them apart</h3>${ASK()}${CMP()}<button class="primary" id="gsort">Practise: Sort it</button>
 <h3>How to play</h3><ul><li>Tap the floor to walk, or tap an object to walk to it and interact.</li><li>Keyboard: arrow keys or WASD to move, E or Space to interact.</li><li>The dashed amber ring shows your current task. Answer each question; first-try answers earn a star.</li><li>Watch the baby’s temperature: every heat-loss source you leave active cools her down.</li></ul>
 <h3>WHO temperature classification (axillary)</h3><div class="scroll"><table><tr><th>Range</th><th>Classification</th></tr><tr><td>36.5–37.5°C</td><td>Normal</td></tr><tr><td>36.0–36.4°C</td><td>Cold stress (mild hypothermia)</td></tr><tr><td>32.0–35.9°C</td><td>Moderate hypothermia</td></tr><tr><td>Below 32.0°C</td><td>Severe hypothermia</td></tr></table></div>
-<p class="ref">Time in this simulation is compressed: temperature changes much faster than in real life so you can see the effect of each source.</p>`)}
+<p class="ref">Time in this simulation is compressed: temperature changes much faster than in real life so you can see the effect of each source.</p>`);$('#gsort').onclick=()=>sortIntro('close')}
 
 function progress(){
   if(s.ended)return summary();
@@ -391,21 +409,69 @@ function summary(){
   const mm=Math.floor(s.elapsed/60),ss=String(Math.floor(s.elapsed%60)).padStart(2,'0');const lowSt=status(s.minTemp)[0];
   const msg=s.minTemp>=36.5?'Excellent. You kept Baby Aisyah in the normal range throughout.':s.minTemp>=36?'Baby Aisyah reached cold stress before all sources were removed. Remember: dry first, then stop draughts quickly.':'Baby Aisyah became hypothermic. Work faster on drying and removing draughts. Each minute counts.';
   openModal(`<p class="step">Debrief</p><h1>Well done, <span id="sn"></span></h1><p>${msg}</p>
-  <div class="res"><div><b>${s.stars}/8</b><small>stars</small></div><div><b>${(s.final??s.temp).toFixed(1)}°C</b><small>final temperature</small></div><div><b>${s.minTemp.toFixed(1)}°C</b><small>lowest (${lowSt.split(' (')[0].toLowerCase()})</small></div><div><b>${mm}:${ss}</b><small>time</small></div></div>
+  <div class="res"><div><b>${s.stars}/8</b><small>stars</small></div><div><b>${(s.final??s.temp).toFixed(1)}°C</b><small>final temperature</small></div><div><b>${s.minTemp.toFixed(1)}°C</b><small>lowest (${lowSt.split(' (')[0].toLowerCase()})</small></div><div><b>${mm}:${ss}</b><small>time</small></div><div><b>${s.sortScore??'–'}/${SORT.length}</b><small>sorting score</small></div></div>
+  ${s.sortScore!=null?`<h3>Pairs you mixed up</h3>${mixHtml(s.sortMix)}`:''}
+  <h3>How to tell them apart</h3>${ASK()}${CMP()}
   <h3>Summary of the 4 mechanisms</h3><div class="mechs">${mechCards()}</div>
   <h3>The WHO warm chain (10 steps)</h3><ol><li>Warm delivery room (25–28°C)</li><li>Immediate drying</li><li>Skin-to-skin contact</li><li>Breastfeeding</li><li>Postpone bathing and weighing</li><li>Appropriate clothing and bedding</li><li>Mother and baby together</li><li>Warm transportation</li><li>Warm resuscitation</li><li>Training and awareness raising</li></ol>
   <h3>Reflect and discuss</h3><ol><li>Which mechanism causes the greatest heat loss in the first minutes after birth, and why?</li><li>List two nursing actions for each mechanism that you could use in a Malaysian postnatal ward.</li><li>Why are preterm and low birth weight babies at even higher risk?</li></ol>
   <p class="ref">References: World Health Organization. (1997). <i>Thermal protection of the newborn: A practical guide</i> (WHO/RHT/MSM/97.2). WHO. · World Health Organization. (2022). <i>WHO recommendations on maternal and newborn care for a positive postnatal experience</i>. WHO.</p>
-  <button class="primary" id="again">Play again</button>`);
-  $('#sn').textContent=s.name||'nurse';$('#again').onclick=()=>{closeModal();restart(true)};
+  <button class="primary" id="again">Play again</button> <button class="primary" id="resort" style="background:#fff;border:2px solid var(--navy);box-shadow:0 4px 0 var(--navy)">Sort again</button>`);
+  $('#sn').textContent=s.name||'nurse';$('#again').onclick=()=>{closeModal();restart(true)};$('#resort').onclick=()=>sortIntro('summary');
 }
+
+const M4=['Conduction','Convection','Radiation','Evaporation'];
+const ICON={
+Conduction:'<svg viewBox="0 0 44 44"><circle cx="13" cy="17" r="7" fill="currentColor"/><rect x="18" y="11" width="21" height="13" rx="6" fill="currentColor"/><rect x="3" y="26" width="38" height="7" rx="2" fill="currentColor" opacity=".4"/><path d="M12 36v5M22 36v5M32 36v5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+Convection:'<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M4 12q8-7 16 0t16 0"/><path d="M4 23q8-7 16 0t16 0"/><path d="M4 34q8-7 16 0t16 0"/><path d="M35 8l5 4-5 4M35 19l5 4-5 4M35 30l5 4-5 4"/></svg>',
+Radiation:'<svg viewBox="0 0 44 44"><circle cx="9" cy="22" r="7" fill="currentColor"/><rect x="35" y="4" width="6" height="36" rx="2" fill="currentColor" opacity=".45"/><path d="M18 22q2-4 4 0t4 0t4 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M18 13q2-4 4 0t4 0M18 31q2-4 4 0t4 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" opacity=".7"/></svg>',
+Evaporation:'<svg viewBox="0 0 44 44"><path d="M12 26c-5 6-5 10 0 10s5-4 0-10z" fill="currentColor"/><path d="M30 26c-5 6-5 10 0 10s5-4 0-10z" fill="currentColor"/><path d="M12 20V6M30 20V6M7 11l5-5 5 5M25 11l5-5 5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>'};
+const CLUE={Conduction:'touching a colder surface',Convection:'moving air',Radiation:'colder object nearby, no touch',Evaporation:'water drying off skin'};
+const NOT={Conduction:'Conduction needs direct contact: the skin must touch the colder surface.',Convection:'Convection needs moving air: a draught, fan, vent or gas flow.',Radiation:'Radiation is heat passing to a colder object nearby, without touching it and without moving air.',Evaporation:'Evaporation needs water or moisture on the skin turning into vapour.'};
+const ASK=()=>`<ol class="ask"><li><span>Is the skin <b>touching</b> something colder?</span>${pill('Conduction')}</li><li><span>Is <b>water drying</b> off the skin?</span>${pill('Evaporation')}</li><li><span>Is <b>air moving</b> over the baby?</span>${pill('Convection')}</li><li><span>None of these, but a <b>colder object is close by</b>?</span>${pill('Radiation')}</li></ol>`;
+const CMP=()=>`<div class="scroll"><table class="cmp"><tr><th>Mechanism</th><th>Heat goes into</th><th>Touching?</th><th>Clue words</th></tr>
+<tr><td>${pill('Conduction')}</td><td>A cold solid surface</td><td>Yes</td><td>lies on, placed on, cold hands, cold stethoscope, cold scale</td></tr>
+<tr><td>${pill('Convection')}</td><td>Moving air</td><td>No</td><td>draught, fan, air-con vent, open door or window, cold gas flow</td></tr>
+<tr><td>${pill('Radiation')}</td><td>A colder object nearby</td><td>No</td><td>near, beside, next to a cold window or wall; cold incubator walls</td></tr>
+<tr><td>${pill('Evaporation')}</td><td>Water turning to vapour</td><td>No</td><td>wet, bath, amniotic fluid, damp hair, thin preterm skin</td></tr></table></div>`;
+const SORT=[
+ {t:'A newborn is placed on a cold X-ray plate for a chest X-ray.',a:'Conduction',c:'The skin is lying on (touching) a cold surface.'},
+ {t:'A baby is bathed and left wet for a few minutes while the nurse looks for a towel.',a:'Evaporation',c:'Bath water is drying off the skin.'},
+ {t:'An air-con vent blows cold air directly over the open cot.',a:'Convection',c:'Cold air is moving over the baby.'},
+ {t:'An incubator stands beside a cold, closed window. There is no draught and the baby does not touch the window.',a:'Radiation',c:'No touch, no moving air, dry skin: heat passes to the colder window nearby.'},
+ {t:'The doctor places a cold stethoscope on the baby’s chest.',a:'Conduction',c:'The cold metal touches the skin.'},
+ {t:'A 28-week preterm baby with very thin skin loses water through the skin in a dry incubator.',a:'Evaporation',c:'Water leaves through the thin skin as vapour (insensible water loss).'},
+ {t:'Staff keep opening the nursery door, causing draughts across the cots.',a:'Convection',c:'Draughts are moving air.'},
+ {t:'A baby lies in a single-walled incubator in a cold nursery. The incubator walls are cold, but the air inside is still and warm.',a:'Radiation',c:'The cold walls are near the baby but not touching: heat radiates to them.'},
+ {t:'After birth, the baby’s body is dried but her hair is still wet.',a:'Evaporation',c:'Fluid is drying off the head.'},
+ {t:'A baby is laid on an unwarmed mattress in the transport trolley.',a:'Conduction',c:'The skin touches the cold mattress.'},
+ {t:'Cold, unwarmed oxygen flows over the baby’s face from an oxygen mask.',a:'Convection',c:'A cold gas flow is moving air over the skin.'},
+ {t:'A dry, wrapped baby’s cot is pushed against a cold outside wall. The air is still.',a:'Radiation',c:'Near a cold wall, not touching it, no moving air: radiation.'}];
+const TIP={'Convection|Radiation':'Both happen near cold windows. Is there a draught? Moving air = convection. Still air but a cold surface close by = radiation.','Conduction|Radiation':'Is the baby touching it? Touching = conduction. Near but not touching = radiation.','Convection|Evaporation':'Is the skin wet? Water drying = evaporation. Dry skin in moving air = convection.','Conduction|Convection':'A solid surface the skin touches = conduction. Air flowing over the skin = convection.','Conduction|Evaporation':'Contact with a cold surface = conduction. Moisture turning to vapour = evaporation.','Evaporation|Radiation':'Water on the skin = evaporation. Dry skin near a cold object = radiation.'};
+const pairKey=(a,b)=>[a,b].sort().join('|');
+let sortAfter=null,so=null;
+function sortIntro(after){sortAfter=after;openModal(`<p class="step">${after==='summary'?'Round 2 · ':''}Tell them apart</p><h2>Sort it: which mechanism?</h2><p>You will see ${SORT.length} situations from the ward. Some look alike on purpose. Choose the mechanism causing the heat loss.</p><p><b>Ask these 4 questions in order:</b></p>${ASK()}<h3>How to tell them apart</h3>${CMP()}<button class="primary" id="sgo">Start sorting</button>`);$('#sgo').onclick=sortStart}
+function sortStart(){const o=SORT.map((_,i)=>i);for(let i=o.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[o[i],o[j]]=[o[j],o[i]]}so={o,i:0,score:0,mix:{}};sortCard()}
+function sortCard(){const c=SORT[so.o[so.i]];
+ openModal(`<p class="step">Card ${so.i+1} of ${SORT.length} · Score ${so.score}</p><div class="scard">${c.t}</div><div class="mgrid">${M4.map(m=>`<button class="mbtn" data-m="${m}" style="--c:${MECH[m]}">${ICON[m]}<b>${m}</b><small>${CLUE[m]}</small></button>`).join('')}</div><details class="help"><summary>Stuck? Ask the 4 questions</summary>${ASK()}</details><div id="sfb"></div>`);
+ document.querySelectorAll('.mbtn').forEach(b=>b.onclick=()=>sortAnswer(b.dataset.m,b,c))}
+function sortAnswer(m,btn,c){
+ document.querySelectorAll('.mbtn').forEach(b=>{b.disabled=true;if(b.dataset.m===c.a)b.classList.add('ok')});
+ let h;if(m===c.a){so.score++;good();h=`<div class="fb good"><p>${pill(c.a)}<b>Correct.</b> ${c.c}</p>`}
+ else{btn.classList.add('no');bad();const k=pairKey(m,c.a);so.mix[k]=(so.mix[k]||0)+1;h=`<div class="fb bad"><p><b>It is</b> ${pill(c.a)} ${c.c}</p><p><b>Why not ${m}?</b> ${NOT[m]}</p><p><b>Tip:</b> ${TIP[k]}</p>`}
+ const last=so.i===SORT.length-1;$('#sfb').innerHTML=h+`<button class="primary" id="snext">${last?'See results':'Next card'}</button></div>`;
+ $('#snext').onclick=()=>{if(last)sortEnd();else{so.i++;sortCard()}};$('#snext').scrollIntoView({block:'nearest'})}
+function mixHtml(mix){const k=Object.keys(mix).sort((a,b)=>mix[b]-mix[a]);if(!k.length)return'<p>You did not mix up any pair. Excellent discrimination.</p>';return`<ul>${k.map(x=>`<li><b>${x.replace('|',' vs ')}</b> (${mix[x]}×): ${TIP[x]}</li>`).join('')}</ul>`}
+function sortEnd(){s.sortScore=so.score;s.sortMix=so.mix;
+ if(sortAfter==='summary'){sortAfter=null;return summary()}
+ openModal(`<h2>Sorting score: ${so.score}/${SORT.length}</h2><h3>Pairs you mixed up</h3>${mixHtml(so.mix)}<button class="primary" id="sagain">Try a new round</button>`);$('#sagain').onclick=sortStart}
 
 function intro(){
   openModal(`<p class="step">Neonatal thermoregulation simulation</p><h1>Keep Baby Warm</h1>
   <p><b>Labour Room 2, 11.40 pm.</b> Puan Aisyah, 28, has just given birth to a term baby girl (39 weeks, SVD, Apgar 9 and 10). While the midwife cares for the mother, a colleague put the <b>wet</b> baby in an open cot beside the window. It is raining outside, the air-con is at 20°C and a fan is on.</p>
-  <p>Your job: find and stop every source of heat loss, then complete the warm chain.</p>
+  <p>Your job: find and stop every source of heat loss, then complete the warm chain. In Round 2 you will sort ward situations into the four mechanisms.</p>
   <div class="mechs">${['Conduction','Convection','Radiation','Evaporation'].map(m=>`<div class="mech" style="--c:${MECH[m]}"><b>${m}</b></div>`).join('')}</div>
-  <h3>Learning outcomes</h3><ul><li>Explain the four mechanisms of neonatal heat loss.</li><li>Identify heat-loss sources in a clinical environment.</li><li>Apply nursing actions to prevent hypothermia using the WHO warm chain.</li></ul>
+  <h3>Learning outcomes</h3><ul><li>Explain the four mechanisms of neonatal heat loss.</li><li>Differentiate conduction, convection, radiation and evaporation using clinical examples.</li><li>Identify heat-loss sources in a clinical environment.</li><li>Apply nursing actions to prevent hypothermia using the WHO warm chain.</li></ul>
   <label for="nm"><b>Your name</b></label><br><input type="text" id="nm" maxlength="24" placeholder="e.g. Sharifah" autocomplete="off"><br>
   <button class="primary" id="go">Start simulation</button>`,false);
   $('#nm').value=s.name;$('#go').onclick=start;$('#nm').onkeydown=e=>{if(e.key==='Enter')start()};
